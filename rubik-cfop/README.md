@@ -22,5 +22,13 @@ Use the file picker to load a custom audio effect. Its filename (without extensi
 ## Publish
 The page path is `/LumenStudio/rubik-cfop/`. GitHub Pages serves this static page and the interactive cube. Upload the MP4 into the same folder if you want it to play directly from the hosted page.
 
-## Scope
-The lesson teaches Cross, intuitive F2L, 2-look OLL and 2-look PLL. It is not a complete 57-OLL / 21-PLL algorithm encyclopedia. The interactive cube shows the included example algorithms.
+## Full algorithm library
+- `data/f2l.json`: 41 standard F2L cases.
+- `data/oll.json`: 57 OLL cases.
+- `data/pll.json`: 21 PLL cases.
+- `algorithms.html`: searchable library with copy buttons and alternative algorithms where available.
+
+Cross is planned intuitively from the scramble; it does not have a fixed case count like OLL or PLL.
+
+## Video
+The lesson MP4 is named `Rubik_CFOP_Tutorial.mp4`. Add that file to this folder to enable the embedded video player on GitHub Pages. The separate delivered MP4 is 1280×720, about 8 minutes 24 seconds, with Vietnamese narration and original audio.
