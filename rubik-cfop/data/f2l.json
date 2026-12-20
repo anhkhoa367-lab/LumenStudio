@@ -1,0 +1,330 @@
+[
+  {
+    "id": "f2l-1-1",
+    "notation": "(U R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "easy inserts",
+    "image": "./assets/cfop_f2l/f2l-1-1.png"
+  },
+  {
+    "id": "f2l-1-2",
+    "notation": "y (U' L' U L)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "easy inserts",
+    "image": "./assets/cfop_f2l/f2l-1-2.png"
+  },
+  {
+    "id": "f2l-1-3",
+    "notation": "(R U R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "easy inserts",
+    "image": "./assets/cfop_f2l/f2l-1-3.png"
+  },
+  {
+    "id": "f2l-1-4",
+    "notation": "(F' U' F)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "easy inserts",
+    "image": "./assets/cfop_f2l/f2l-1-4.png"
+  },
+  {
+    "id": "f2l-2-1",
+    "notation": "U' (R U R') (U2 R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-1.png"
+  },
+  {
+    "id": "f2l-2-2",
+    "notation": "y U (L' U' L) (U2 L' U L)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-2.png"
+  },
+  {
+    "id": "f2l-2-3",
+    "notation": "U' (R U2 R') (U2 R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-3.png"
+  },
+  {
+    "id": "f2l-2-4",
+    "notation": "y U (L' U2 L) (U2 L' U L)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-4.png"
+  },
+  {
+    "id": "f2l-2-5",
+    "notation": "U' (R U R') (U R U R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-5.png"
+  },
+  {
+    "id": "f2l-2-6",
+    "notation": "U' (R U' R') (U F' U' F)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-6.png"
+  },
+  {
+    "id": "f2l-2-7",
+    "notation": "U (R U2 R') (U R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-7.png"
+  },
+  {
+    "id": "f2l-2-8",
+    "notation": "y U' (L' U2 L) (U' L' U L)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-8.png"
+  },
+  {
+    "id": "f2l-2-9",
+    "notation": "U2 (R U R') (U R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-9.png"
+  },
+  {
+    "id": "f2l-2-10",
+    "notation": "y U2 (L' U' L) (U' L' U L)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "disconnected pairs",
+    "image": "./assets/cfop_f2l/f2l-2-10.png"
+  },
+  {
+    "id": "f2l-3-1",
+    "notation": "U' (R' F R F') (R U R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "corner in slot",
+    "image": "./assets/cfop_f2l/f2l-3-1.png"
+  },
+  {
+    "id": "f2l-3-2",
+    "notation": "U (R U' R' U') (F' U F)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "corner in slot",
+    "image": "./assets/cfop_f2l/f2l-3-2.png"
+  },
+  {
+    "id": "f2l-3-3",
+    "notation": "(R U' R') (U R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "corner in slot",
+    "image": "./assets/cfop_f2l/f2l-3-3.png"
+  },
+  {
+    "id": "f2l-3-4",
+    "notation": "y (L' U L) (U' L' U L)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "corner in slot",
+    "image": "./assets/cfop_f2l/f2l-3-4.png"
+  },
+  {
+    "id": "f2l-3-5",
+    "notation": "(R U R' U') (R U R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "corner in slot",
+    "image": "./assets/cfop_f2l/f2l-3-5.png"
+  },
+  {
+    "id": "f2l-3-6",
+    "notation": "y (L' U' L U) (L' U' L)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "corner in slot",
+    "image": "./assets/cfop_f2l/f2l-3-6.png"
+  },
+  {
+    "id": "f2l-4-1",
+    "notation": "(U R U' R')3",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "edge in slot",
+    "image": "./assets/cfop_f2l/f2l-4-1.png"
+  },
+  {
+    "id": "f2l-4-2",
+    "notation": "U' (R' F R F') (R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "edge in slot",
+    "image": "./assets/cfop_f2l/f2l-4-2.png"
+  },
+  {
+    "id": "f2l-4-3",
+    "notation": "U' (R U' R') (U2 R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "edge in slot",
+    "image": "./assets/cfop_f2l/f2l-4-3.png"
+  },
+  {
+    "id": "f2l-4-4",
+    "notation": "U' (R U R') (U F' U' F)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "edge in slot",
+    "image": "./assets/cfop_f2l/f2l-4-4.png"
+  },
+  {
+    "id": "f2l-4-5",
+    "notation": "U (R U R') (U2 R U R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "edge in slot",
+    "image": "./assets/cfop_f2l/f2l-4-5.png"
+  },
+  {
+    "id": "f2l-4-6",
+    "notation": "U (F' U' F) (U' R U R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "edge in slot",
+    "image": "./assets/cfop_f2l/f2l-4-6.png"
+  },
+  {
+    "id": "f2l-5-1",
+    "notation": "R' U2 R2 U R2 U R",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-1.png"
+  },
+  {
+    "id": "f2l-5-2",
+    "notation": "U' (R U2 R') (U F' U' F)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-2.png"
+  },
+  {
+    "id": "f2l-5-3",
+    "notation": "U' (R U' R') (U R U R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-3.png"
+  },
+  {
+    "id": "f2l-5-4",
+    "notation": "y (U L' U L) (U' L' U' L)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-4.png"
+  },
+  {
+    "id": "f2l-5-5",
+    "notation": "R U R' U2 R U' R' (U R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-5.png"
+  },
+  {
+    "id": "f2l-5-6",
+    "notation": "(R U' R') (U2 F' U' F)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-6.png"
+  },
+  {
+    "id": "f2l-5-7",
+    "notation": "(R U2 R') U' R U R'",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-7.png"
+  },
+  {
+    "id": "f2l-5-8",
+    "notation": "y (L' U2 L) (U L' U' L)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-8.png"
+  },
+  {
+    "id": "f2l-5-9",
+    "notation": "(U R U' R') U' (R U' R' U R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-9.png"
+  },
+  {
+    "id": "f2l-5-10",
+    "notation": "F (U R U' R') F' (R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "connected pairs",
+    "image": "./assets/cfop_f2l/f2l-5-10.png"
+  },
+  {
+    "id": "f2l-6-1",
+    "notation": "(R U' R') U y' (R' U2 R) (U2 R' U R)",
+    "method": "f2l",
+    "setup": "z2 y'",
+    "group": "pair in slot",
+    "image": "./assets/cfop_f2l/f2l-6-1.png"
+  },
+  {
+    "id": "f2l-6-2",
+    "notation": "R U' R' (U' R U R') (U2 R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "pair in slot",
+    "image": "./assets/cfop_f2l/f2l-6-2.png"
+  },
+  {
+    "id": "f2l-6-3",
+    "notation": "(R U' R') (U' R U' R') (U F' U' F)",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "pair in slot",
+    "image": "./assets/cfop_f2l/f2l-6-3.png"
+  },
+  {
+    "id": "f2l-6-4",
+    "notation": "(R U' R') (U R U2 R') (U R U' R')",
+    "setup": "z2",
+    "method": "f2l",
+    "group": "pair in slot",
+    "image": "./assets/cfop_f2l/f2l-6-4.png"
+  },
+  {
+    "id": "f2l-6-5",
+    "notation": "(R U' R') y U2 (L' U' L) (U' L' U L)",
+    "setup": "z2 y",
+    "method": "f2l",
+    "group": "pair in slot",
+    "image": "./assets/cfop_f2l/f2l-6-5.png"
+  }
+]
