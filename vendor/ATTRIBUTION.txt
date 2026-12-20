@@ -1,0 +1,4 @@
+LUMEN STUDIO reuses/adapts concepts and helper code from:
+https://github.com/dwvu0812/median-style-videos
+Files: template/engine.js and template/kit.js
+The upstream repository identifies its license as MIT. These local files are adapted for this application; consult the upstream repository for the full license text and copyright notices.
