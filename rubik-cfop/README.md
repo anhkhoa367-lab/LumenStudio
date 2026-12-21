@@ -4,7 +4,7 @@ A Vietnamese 3×3 CFOP lesson with an interactive cubie-based viewer.
 
 ## Files
 - `index.html`, `style.css`: GitHub Pages tutorial page.
-- `cube-player.js`: 3D cube renderer and OLL/PLL example playback.
+- `cube-player.js`: 3D cube renderer, per-move formula highlighting, custom algorithm input, and advanced notation playback.
 - `audio-events.js`: timestamped Web Audio effects and custom audio loading.
 - `audio-cues.js`: named sound-effect cue examples.
 - `project.json`: project metadata.
@@ -22,6 +22,9 @@ Use the file picker to load a custom audio effect. Its filename (without extensi
 ## Publish
 The page path is `/LumenStudio/rubik-cfop/`. GitHub Pages serves this static page and the interactive cube. Upload the MP4 into the same folder if you want it to play directly from the hosted page.
 
+## Formula display and advanced notation
+The lesson page highlights the active move, marks completed/future moves, and lets learners click a move to jump to that step. The custom formula box expands `(A)3`, `[A, B]` (commutator), and `[A: B]` (conjugate). It animates basic face turns, wide turns, middle slices, and whole-cube rotations.
+
 ## Full algorithm library
 - `data/f2l.json`: 41 standard F2L cases.
 - `data/oll.json`: 57 OLL cases.
@@ -31,4 +34,4 @@ The page path is `/LumenStudio/rubik-cfop/`. GitHub Pages serves this static pag
 Cross is planned intuitively from the scramble; it does not have a fixed case count like OLL or PLL.
 
 ## Video
-The lesson MP4 is named `Rubik_CFOP_Tutorial.mp4`. Add that file to this folder to enable the embedded video player on GitHub Pages. The separate delivered MP4 is 1280×720, about 8 minutes 24 seconds, with Vietnamese narration and original audio.
+The lesson MP4 is named `Rubik_CFOP_Tutorial.mp4`. Add that file to this folder to enable the embedded video player on GitHub Pages. The separately delivered MP4 is 1280×720, about 8 minutes 35 seconds, with Vietnamese narration, original audio, and an on-screen move strip that highlights the active notation while the 3D cube turns.
