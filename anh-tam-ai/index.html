@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0b1020">
+<meta name="description" content="Phân tích nhiều ảnh cùng lúc, đọc chữ, nhận diện chi tiết và so sánh bằng AI có phân biệt bằng chứng và điều chưa chắc chắn.">
+<title>Ảnh Tầm AI | Phân tích hình ảnh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="ambient ambient-a" aria-hidden="true"></div><div class="ambient ambient-b" aria-hidden="true"></div>
+<header class="topbar">
+<a class="brand" href="./" aria-label="Ảnh Tầm AI trang chủ"><span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="brand-copy"><strong>ẢNH TẦM <em>AI</em></strong><small>IMAGE INTELLIGENCE</small></span></a>
+<div class="topbar-tools"><span class="connection-pill" id="connectionPill"><span class="connection-dot"></span><span id="connectionText">Đang kiểm tra máy chủ</span></span><a class="github-link" href="https://github.com/anhkhoa367-lab/LumenStudio/tree/main/anh-tam-ai" target="_blank" rel="noopener noreferrer">Mã nguồn <span aria-hidden="true">↗</span></a></div>
+</header>
+<main class="page-shell">
+<section class="hero">
+<div class="hero-copy"><div class="eyebrow"><span></span> SEE THE DETAILS. KEEP THE FACTS.</div><h1>Đọc ảnh bằng<br><span>mắt nhìn có căn cứ.</span></h1>
+<p>Tải nhiều ảnh trong một lượt. Phân tích riêng từng tệp, đọc chữ, nhận diện chi tiết và đối chiếu nội dung mà không tự bịa những gì ảnh không thể hiện.</p>
+<div class="hero-points"><span><b>01</b> Nhiều ảnh cùng lúc</span><span><b>02</b> Kết quả theo từng tệp</span><span><b>03</b> Nêu rõ độ không chắc chắn</span></div></div>
+<div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="scan-card"><div class="scan-top"><span></span><span></span><span></span></div><div class="scan-picture"><i></i><b></b><em></em></div><div class="scan-lines"><i></i><i></i><i></i></div><div class="scan-tag">VISUAL EVIDENCE <strong>✓</strong></div></div><div class="float-chip chip-top">◈ <span>IMAGE INPUT</span></div><div class="float-chip chip-bottom">◎ <span>FACT CHECK MODE</span></div></div>
+</section>
+<section class="status-banner" id="statusBanner" role="status"><span class="banner-icon" aria-hidden="true">i</span><div><strong id="bannerTitle">Đang kiểm tra kết nối AI</strong><p id="bannerMessage">Trang web đang kiểm tra máy chủ phân tích.</p></div><button type="button" class="banner-action" id="guideButton">Hướng dẫn kết nối</button></section>
+<section class="workspace">
+<div class="main-column">
+<section class="panel upload-panel">
+<div class="panel-heading"><div><span class="section-index">01 / INPUT</span><h2>Kho ảnh đầu vào</h2><p>Chọn, kéo thả hoặc dán nhiều ảnh cùng lúc.</p></div><span class="image-count" id="imageCounter">0 / 10 ẢNH</span></div>
+<input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả ảnh"><div class="upload-glyph" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M24 31V8m0 0-9 9m9-9 9 9M8 30v8a3 3 0 0 0 3 3h26a3 3 0 0 0 3-3v-8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="drop-title">Thả ảnh của bạn vào đây</div><div class="drop-subtitle">hoặc <button type="button" id="browseButton" class="inline-button">chọn từ thiết bị</button></div><div class="file-rules"><span>JPG</span><span>PNG</span><span>WEBP</span><i>·</i> Tối đa 10 ảnh, 10 MB mỗi ảnh</div></div>
+<div class="preview-toolbar" id="previewToolbar" hidden><span><strong id="selectedCount">0 ảnh</strong> đã sẵn sàng</span><span id="totalSize">0 MB</span><button type="button" id="clearButton" class="clear-button">Xóa tất cả</button></div>
+<div class="preview-grid" id="previewGrid" aria-live="polite"></div><div class="upload-footnote"><span aria-hidden="true">⌑</span> Ảnh được gửi để xử lý khi bạn nhấn phân tích. Website không tạo thư viện ảnh cá nhân.</div>
+</section>
+<section class="panel settings-panel">
+<div class="panel-heading compact-heading"><div><span class="section-index">02 / ANALYSIS</span><h2>Chọn chế độ phân tích</h2><p>Mỗi chế độ tập trung vào một nhóm thông tin khác nhau.</p></div></div>
+<div class="mode-grid" id="modeGrid">
+<button type="button" class="mode-card active" data-mode="general" aria-pressed="true"><span class="mode-icon">◈</span><strong>Tổng quan</strong><small>Nội dung, bố cục và chi tiết đáng chú ý</small><span class="mode-check">✓</span></button>
+<button type="button" class="mode-card" data-mode="ocr" aria-pressed="false"><span class="mode-icon">▤</span><strong>Đọc chữ (OCR)</strong><small>Chép lại văn bản nhìn thấy trong ảnh</small><span class="mode-check">✓</span></button>
+<button type="button" class="mode-card" data-mode="objects" aria-pressed="false"><span class="mode-icon">⌗</span><strong>Vật thể & chi tiết</strong><small>Đối tượng, hình dạng, màu sắc, vị trí</small><span class="mode-check">✓</span></button>
+<button type="button" class="mode-card" data-mode="compare" aria-pressed="false"><span class="mode-icon">⇄</span><strong>So sánh ảnh</strong><small>Điểm giống, khác và giới hạn kết luận</small><span class="mode-check">✓</span></button>
+</div>
+<div class="advanced-row"><label class="field-label" for="detailSelect">MỨC ĐỘ CHI TIẾT<select id="detailSelect"><option value="high">Cân bằng · Khuyến nghị</option><option value="original">Tối đa · Ảnh nhiều chữ/chi tiết</option></select></label><div class="detail-note"><span>ⓘ</span> Mức tối đa có thể dùng nhiều tài nguyên AI hơn.</div></div>
+<label class="question-label" for="customQuestion">Yêu cầu riêng <span>KHÔNG BẮT BUỘC</span></label><textarea id="customQuestion" rows="3" maxlength="1000" placeholder="Ví dụ: Hãy đọc nội dung tờ thông báo và liệt kê những dòng không nhìn rõ."></textarea><div class="question-footer"><span>Hãy hỏi cụ thể để AI tập trung đúng mục tiêu.</span><span id="charCount">0 / 1000</span></div>
+</section>
+</div>
+<aside class="side-column">
+<section class="panel action-panel"><span class="section-index">READY / 03</span><div class="action-visual" aria-hidden="true"><div class="visual-ring ring-a"></div><div class="visual-ring ring-b"></div><div class="visual-core">AI<span>◈</span></div><i class="visual-dot dot-a"></i><i class="visual-dot dot-b"></i></div>
+<h2>Quan sát kỹ.<br><span>Kết luận thận trọng.</span></h2><p>AI sẽ phân tích riêng từng ảnh và chỉ ra điều chưa đủ căn cứ.</p>
+<div class="summary-line"><span>Ảnh đã chọn</span><strong id="summaryCount">0 ảnh</strong></div><div class="summary-line"><span>Chế độ</span><strong id="summaryMode">Tổng quan</strong></div><div class="summary-line"><span>Máy chủ AI</span><strong id="summaryServer" class="server-state">Chưa kết nối</strong></div>
+<button type="button" id="analyzeButton" class="analyze-button" disabled><span id="analyzeButtonText">PHÂN TÍCH ẢNH</span><span aria-hidden="true">↗</span></button><button type="button" id="cancelButton" class="cancel-button" hidden>Hủy yêu cầu</button><div class="action-note"><span>✳</span> Ảnh rõ, đủ sáng và không bị che giúp AI quan sát tốt hơn.</div>
+</section>
+<section class="trust-panel"><div class="trust-symbol">◎</div><div><strong>Ưu tiên bằng chứng thị giác</strong><p>Không đoán danh tính, không tự điền chữ bị mờ và không trộn chi tiết giữa các ảnh.</p></div></section>
+</aside>
+</section>
+<section class="panel results-panel" id="resultsPanel" hidden>
+<div class="panel-heading results-heading"><div><span class="section-index">04 / OUTPUT</span><h2>Kết quả phân tích</h2><p class="results-meta" id="resultsMeta">Chưa có kết quả</p></div>
+<div class="result-actions"><button type="button" id="copyButton" class="utility-button">▣ <span>Sao chép</span></button><button type="button" id="downloadMarkdownButton" class="utility-button">↓ <span>Tải MD</span></button><button type="button" id="downloadJsonButton" class="utility-button">{} <span>Tải JSON</span></button></div></div>
+<div class="result-state" id="resultState" hidden><span class="spinner"></span><span id="resultStateText">Đang phân tích từng ảnh…</span></div><pre class="result-body" id="resultBody" aria-live="polite"></pre><div class="result-disclaimer"><span>ⓘ</span> Kết quả AI không phải bằng chứng tuyệt đối. Hãy đối chiếu với ảnh gốc, nhất là chữ nhỏ, ảnh mờ hoặc thông tin quan trọng.</div>
+</section>
+<section class="guide-panel" id="setupGuide"><div class="guide-heading"><span class="section-index">SETUP / OPTIONAL</span><h2>Kết nối máy chủ phân tích</h2><p>GitHub Pages chỉ lưu và phân phối giao diện tĩnh. Máy chủ AI được tách riêng để bảo vệ khóa API.</p></div>
+<details><summary>Vì sao trang có thể chưa phân tích được ngay?</summary><div class="guide-content"><p>Trang đã có giao diện, nhưng để chạy AI thật cần triển khai Worker ở máy chủ riêng và đặt khóa API dưới dạng Secret. Không nhập khóa API vào file HTML, JavaScript hoặc GitHub.</p><ol><li>Triển khai mã trong thư mục <strong>backend</strong> lên Cloudflare Workers.</li><li>Tạo KV namespace và liên kết với tên binding <strong>RATE_LIMIT_KV</strong>.</li><li>Đặt Secret <strong>OPENAI_API_KEY</strong>, cùng biến <strong>ALLOWED_ORIGINS</strong>.</li><li>Sửa <strong>apiBaseUrl</strong> trong file <strong>config.js</strong> thành địa chỉ Worker, rồi commit lên GitHub.</li></ol><p>Xem README trong thư mục dự án để có hướng dẫn từng bước. Việc sử dụng API có thể phát sinh phí; người quản lý tài khoản nên thiết lập giới hạn trước khi bật dịch vụ.</p><a href="https://github.com/anhkhoa367-lab/LumenStudio/blob/main/anh-tam-ai/README.md" target="_blank" rel="noopener noreferrer">Mở hướng dẫn cài đặt đầy đủ ↗</a></div></details>
+</section>
+<footer class="footer"><span>ẢNH TẦM AI <i>·</i> IMAGE ANALYSIS WORKSPACE</span><span>Quan sát có căn cứ, không phỏng đoán quá mức.</span></footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="preview-modal" id="previewModal" hidden role="dialog" aria-modal="true" aria-label="Xem ảnh lớn"><button type="button" id="closePreview" class="preview-close" aria-label="Đóng">×</button><img id="previewImage" alt=""><p id="previewFilename"></p></div>
+<script src="./config.js"></script><script src="./app.js" defer></script>
+</body></html>
