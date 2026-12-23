@@ -165,9 +165,9 @@ grant execute on function public.admin_set_member_status(uuid,text) to authentic
 grant execute on function public.admin_review_video(uuid,text,boolean) to authenticated;
 
 -- Create a PRIVATE bucket. Set the project's global file-size limit in Dashboard first.
--- 50 GiB = 53,687,091,200 bytes. Supabase Free projects cannot raise the global limit above 50 MB.
+-- 50 GB = 50,000,000,000 bytes. Supabase Free projects cannot raise the global limit above 50 MB.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('cinema-videos', 'cinema-videos', false, 53687091200, array['video/mp4'])
+values ('cinema-videos', 'cinema-videos', false, 50000000000, array['video/mp4'])
 on conflict (id) do update
 set public = false,
     file_size_limit = excluded.file_size_limit,
