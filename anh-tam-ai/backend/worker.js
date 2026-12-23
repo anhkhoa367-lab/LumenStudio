@@ -109,14 +109,15 @@ return json({result,model,imageCount:files.length,requestId:data.id||null},200,c
 }
 export default{
 async fetch(request,env){
-const origin=request.headers.get("Origin")||"",cors=corsHeaders(origin,env);
-if(!cors)return json({error:"Origin không nằm trong danh sách được phép truy cập."},403,{"Cache-Control":"no-store"});
-if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
-const url=new URL(request.url);
+const origin=request.headers.get("Origin")||"",url=new URL(request.url),cors=corsHeaders(origin,env);
+const directHealthRequest=request.method==="GET"&&url.pathname==="/api/health"&&!origin;
+if(!cors&&!directHealthRequest)return json({error:"Origin không nằm trong danh sách được phép truy cập."},403,{"Cache-Control":"no-store"});
+const responseCors=cors||{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
+if(request.method==="OPTIONS")return new Response(null,{status:204,headers:responseCors});
 if(url.pathname==="/api/health"&&request.method==="GET"){
-return json({ok:true,configured:Boolean(env.OPENAI_API_KEY),rateLimitConfigured:Boolean(env.RATE_LIMIT_KV),model:env.OPENAI_MODEL||"gpt-6.3-astra"},200,cors);
+return json({ok:true,configured:Boolean(env.OPENAI_API_KEY),rateLimitConfigured:Boolean(env.RATE_LIMIT_KV),model:env.OPENAI_MODEL||"gpt-6.3-astra"},200,responseCors);
 }
-if(url.pathname==="/api/analyze"&&request.method==="POST")return handleAnalyze(request,env,cors);
-return json({error:"Không tìm thấy API endpoint."},404,cors);
+if(url.pathname==="/api/analyze"&&request.method==="POST")return handleAnalyze(request,env,responseCors);
+return json({error:"Không tìm thấy API endpoint."},404,responseCors);
 }
 };
