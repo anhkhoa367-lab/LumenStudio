@@ -22,10 +22,10 @@ jobs:
       - name: Validate deployment configuration
         shell: bash
         env:
-          RATE_LIMIT_KV_ID: \${{ vars.RATE_LIMIT_KV_ID }}
-          CF_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          OPENAI_API_KEY: \${{ secrets.OPENAI_API_KEY }}
+          RATE_LIMIT_KV_ID: ${{ vars.RATE_LIMIT_KV_ID }}
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           set -euo pipefail
           for name in RATE_LIMIT_KV_ID CF_API_TOKEN CF_ACCOUNT_ID OPENAI_API_KEY; do
@@ -42,7 +42,7 @@ jobs:
       - name: Inject KV namespace ID
         working-directory: anh-tam-ai/backend
         env:
-          RATE_LIMIT_KV_ID: \${{ vars.RATE_LIMIT_KV_ID }}
+          RATE_LIMIT_KV_ID: ${{ vars.RATE_LIMIT_KV_ID }}
         run: |
           python - <<'PY'
           import os
@@ -59,11 +59,11 @@ jobs:
       - name: Deploy Worker and upload OpenAI secret
         uses: cloudflare/wrangler-action@v4
         with:
-          apiToken: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: anh-tam-ai/backend
           wranglerVersion: "4"
           secrets: |
             OPENAI_API_KEY
         env:
-          OPENAI_API_KEY: \${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
