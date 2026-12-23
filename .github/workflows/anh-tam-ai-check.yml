@@ -6,6 +6,7 @@ on:
     paths:
       - "anh-tam-ai/**"
       - ".github/workflows/anh-tam-ai-check.yml"
+      - ".github/workflows/deploy-anh-tam-ai-api.yml"
   pull_request:
     paths:
       - "anh-tam-ai/**"
@@ -44,6 +45,7 @@ jobs:
           grep -q 'src="./config.js"' anh-tam-ai/index.html
           grep -q 'src="./app.js"' anh-tam-ai/index.html
           grep -q 'apiBaseUrl: ""' anh-tam-ai/config.js
+          ruby -e 'require "yaml"; YAML.load_file(".github/workflows/deploy-anh-tam-ai-api.yml")'
 
       - name: Confirm no committed API secret
         run: |
