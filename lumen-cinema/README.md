@@ -10,7 +10,7 @@ A private, member-moderated MP4 community. This folder is independent of the exi
 - Admin can approve/reject members and videos and control the download button per video.
 - Private Storage bucket with signed playback URLs.
 - Resumable TUS uploads with progress and retry support.
-- MP4 files up to **50 GiB** are allowed by the app when the storage project and bucket are configured for that size.
+- MP4 files up to **50 GB** are allowed by the app when the storage project and bucket are configured for that size.
 
 ## Important: large videos are not stored on GitHub
 
@@ -50,7 +50,7 @@ This creates:
 - `profiles` and `videos` tables
 - Row Level Security policies
 - Admin-only moderation functions
-- A private `cinema-videos` bucket with MP4 restriction and a 50 GiB bucket limit
+- A private `cinema-videos` bucket with MP4 restriction and a 50 GB bucket limit
 
 If the bucket statement fails because the global limit is lower, finish step 2 first and rerun the bucket statement.
 
