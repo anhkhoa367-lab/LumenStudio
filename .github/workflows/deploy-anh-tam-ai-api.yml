@@ -2,6 +2,11 @@ name: Deploy Anh Tam AI API
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "anh-tam-ai/backend/**"
+      - ".github/workflows/deploy-anh-tam-ai-api.yml"
 
 permissions:
   contents: read
@@ -29,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           for name in RATE_LIMIT_KV_ID CF_API_TOKEN CF_ACCOUNT_ID OPENAI_API_KEY; do
-            if [[ -z "\${!name}" ]]; then
+            if [[ -z "${!name}" ]]; then
               echo "::error::Missing required GitHub Actions variable or secret: $name"
               exit 1
             fi
