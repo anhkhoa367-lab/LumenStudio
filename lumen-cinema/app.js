@@ -3,7 +3,7 @@ import * as tus from 'https://esm.sh/tus-js-client@4';
 
 const cfg = window.LUMEN_CONFIG || {};
 const BUCKET = 'cinema-videos';
-const MAX_UPLOAD_BYTES = 50 * 1024 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 50 * 1000 * 1000 * 1000;
 const configured = Boolean(
   cfg.supabaseUrl && cfg.supabaseAnonKey &&
   !String(cfg.supabaseUrl).includes('YOUR_PROJECT_REF') &&
@@ -106,7 +106,7 @@ function uploadForm() {
     '<div class="field"><label for="video-description">Mô tả</label><textarea id="video-description" name="description" maxlength="2000" placeholder="Giới thiệu nội dung video…"></textarea></div>' +
     '<div class="field"><label for="video-category">Danh mục</label><select id="video-category" name="category"><option>Giải trí</option><option>Học tập</option><option>Trò chơi</option><option>Hướng dẫn</option><option>Khác</option></select></div>' +
     '<div id="upload-status" class="help">' + esc(state.uploadStatus) + '</div><div class="upload-progress"><span id="upload-bar" style="width:' + state.uploadPercent + '%"></span></div><div class="progress-line"><span id="upload-percent">' + state.uploadPercent + '%</span><span id="upload-detail"></span></div>' +
-    '<div class="row-actions"><button class="btn primary" id="upload-submit" type="submit" ' + (state.activeUpload ? 'disabled' : '') + '>Tải video lên</button><button class="btn" type="button" data-action="pause-upload" ' + (state.activeUpload ? '' : 'disabled') + '>Tạm dừng</button><button class="btn" type="button" data-action="resume-upload" ' + (state.activeUpload ? '' : 'disabled') + '>Tiếp tục</button></div>' +
+    '<div class="row-actions"><button class="btn primary" id="upload-submit" type="submit" ' + (state.activeUpload ? 'disabled' : '') + '>Tải video lên</button><button class="btn" type="button" data-action="pause-upload" ' + (state.activeUpload ? '' : 'disabled') + '>Tạm dừng</button></div><p class="help">Tiếp tục tải sau khi tạm dừng: chọn lại đúng file MP4, điền lại thông tin và nhấn Tải video lên. Trình tải sẽ tìm phiên TUS trước đó trên trình duyệt này.</p>' +
     '</form><p class="help">Chỉ đăng video do bạn sở hữu hoặc có quyền chia sẻ. Video mới sẽ ở trạng thái chờ Admin duyệt và mặc định không cho tải xuống.</p></div>';
 }
 function videoRows(list, adminMode) {
@@ -368,8 +368,7 @@ root.addEventListener('click', async function (event) {
         setNotice('Đã xóa video.', 'success');
       }
     }
-    else if (action === 'pause-upload' && state.activeUpload) { state.activeUpload.abort(); state.uploadStatus = 'Đã tạm dừng. Có thể bấm Tiếp tục để khôi phục phiên tải.'; render(); }
-    else if (action === 'resume-upload') setNotice('Để tiếp tục một lần upload đã tạm dừng, hãy chọn lại cùng file và gửi lại biểu mẫu. Trình tải sẽ tìm phiên TUS trước đó.', 'info');
+    else if (action === 'pause-upload' && state.activeUpload) { await state.activeUpload.abort(); state.activeUpload = null; state.uploadStatus = 'Đã tạm dừng. Chọn lại đúng file và gửi lại biểu mẫu để tiếp tục phiên TUS.'; render(); }
   } catch (err) {
     setNotice(err.message || 'Đã xảy ra lỗi.', 'error');
   }
