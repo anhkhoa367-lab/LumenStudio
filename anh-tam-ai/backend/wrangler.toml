@@ -1,0 +1,16 @@
+name = "anh-tam-ai-api"
+main = "worker.js"
+compatibility_date = "2026-12-23"
+
+# Tao KV namespace truoc, sau do thay ID ben duoi bang ID that.
+# Lenh: npx wrangler kv namespace create RATE_LIMIT_KV
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+OPENAI_MODEL = "gpt-6.3-astra"
+ALLOWED_ORIGINS = "https://anhkhoa367-lab.github.io,http://localhost:5500,http://127.0.0.1:5500"
+
+# Dat OPENAI_API_KEY bang Secret, khong ghi khoa vao file nay:
+# npx wrangler secret put OPENAI_API_KEY
