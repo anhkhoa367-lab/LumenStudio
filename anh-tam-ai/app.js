@@ -53,6 +53,7 @@ card.append(previewButton,info,remove);return card;
 }
 function renderPreviews(){el.previewGrid.replaceChildren();state.files.forEach((item,index)=>el.previewGrid.append(makePreviewCard(item,index)));updateSummary()}
 function addFiles(fileList){
+if(state.controller){showToast("Đang phân tích. Hãy chờ hoặc hủy trước khi thay đổi ảnh.");return}
 const incoming=Array.from(fileList||[]);if(!incoming.length)return;let added=0;const rejected=[];
 for(const file of incoming){
 if(!ALLOWED_TYPES.has(file.type)){rejected.push(file.name+": chỉ hỗ trợ JPG, PNG hoặc WEBP");continue}
@@ -70,6 +71,7 @@ if(rejected.length)showToast(rejected.slice(0,2).join(" · ")+(rejected.length>2
 el.fileInput.value="";
 }
 function removeFile(id){
+if(state.controller)return;
 const index=state.files.findIndex(item=>item.id===id);if(index<0)return;URL.revokeObjectURL(state.files[index].url);state.files.splice(index,1);renderPreviews();
 if(!state.files.length&&!state.controller){el.resultsPanel.hidden=true;state.result="";state.resultMeta=null}
 }
@@ -80,12 +82,13 @@ el.resultsPanel.hidden=true;state.result="";state.resultMeta=null;showToast("Đ�
 function openPreview(item){el.previewImage.src=item.url;el.previewImage.alt=item.file.name;el.previewFilename.textContent=item.file.name;el.previewModal.hidden=false;el.closePreview.focus()}
 function closePreview(){el.previewModal.hidden=true;el.previewImage.removeAttribute("src")}
 function selectMode(mode){
+if(state.controller)return;
 if(!Object.prototype.hasOwnProperty.call(MODE_NAMES,mode))return;state.mode=mode;
 document.querySelectorAll(".mode-card").forEach(button=>{const active=button.dataset.mode===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active))});updateSummary();
 }
 function setBusy(busy,message){
-if(busy){el.resultState.hidden=false;el.resultStateText.textContent=message||"Đang phân tích từng ảnh…";el.analyzeButton.disabled=true;el.analyzeButtonText.textContent="ĐANG PHÂN TÍCH…";el.cancelButton.hidden=false}
-else{el.resultState.hidden=true;el.cancelButton.hidden=true;state.controller=null;updateAnalyzeButton()}
+if(busy){el.resultState.hidden=false;el.resultStateText.textContent=message||"Đang phân tích từng ảnh…";el.analyzeButton.disabled=true;el.analyzeButtonText.textContent="ĐANG PHÂN TÍCH…";el.cancelButton.hidden=false;document.querySelectorAll(".mode-card").forEach(button=>button.disabled=true);document.querySelectorAll(".remove-image").forEach(button=>button.disabled=true);el.clearButton.disabled=true}
+else{el.resultState.hidden=true;el.cancelButton.hidden=true;state.controller=null;document.querySelectorAll(".mode-card").forEach(button=>button.disabled=false);document.querySelectorAll(".remove-image").forEach(button=>button.disabled=false);el.clearButton.disabled=false;updateAnalyzeButton()}
 }
 function displayError(message){
 el.resultsPanel.hidden=false;el.resultsMeta.textContent="Phân tích chưa hoàn tất";
@@ -95,17 +98,18 @@ el.resultsPanel.scrollIntoView({behavior:"smooth",block:"start"});
 async function analyzeImages(){
 if(!state.files.length){showToast("Hãy chọn ít nhất một ảnh.");return}
 if(!state.backendReady||!apiBaseUrl()){showToast("Máy chủ AI chưa được kết nối.");$("setupGuide").scrollIntoView({behavior:"smooth",block:"start"});return}
-const formData=new FormData();state.files.forEach(item=>formData.append("images",item.file,item.file.name));
-formData.append("mode",state.mode);formData.append("detail",$("detailSelect").value);formData.append("question",el.customQuestion.value.trim());
+const runFiles=state.files.slice(),runMode=state.mode,runDetail=$("detailSelect").value;
+const formData=new FormData();runFiles.forEach(item=>formData.append("images",item.file,item.file.name));
+formData.append("mode",runMode);formData.append("detail",runDetail);formData.append("question",el.customQuestion.value.trim());
 state.controller=new AbortController();setBusy(true,"Đang gửi "+state.files.length+" ảnh đến AI. Ảnh sẽ được phân tích riêng theo đúng tên tệp…");
-el.resultsPanel.hidden=false;el.resultsMeta.textContent=state.files.length+" ảnh · "+MODE_NAMES[state.mode]+" · Đang xử lý";
+el.resultsPanel.hidden=false;el.resultsMeta.textContent=runFiles.length+" ảnh · "+MODE_NAMES[runMode]+" · Đang xử lý";
 el.resultBody.textContent="AI đang kiểm tra hình ảnh và đối chiếu nội dung. Không đóng trang trong khi yêu cầu đang chạy.";
 el.resultsPanel.scrollIntoView({behavior:"smooth",block:"start"});
 try{
 const response=await fetch(apiBaseUrl()+"/api/analyze",{method:"POST",body:formData,signal:state.controller.signal});
 const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Máy chủ trả về lỗi HTTP "+response.status+".");
 if(typeof data.result!=="string"||!data.result.trim())throw new Error("Máy chủ không trả về nội dung phân tích.");
-state.result=data.result.trim();state.resultMeta={date:new Date().toISOString(),model:data.model||"Không rõ",imageCount:data.imageCount||state.files.length,mode:MODE_NAMES[state.mode],files:state.files.map(item=>item.file.name)};
+state.result=data.result.trim();state.resultMeta={date:new Date().toISOString(),model:data.model||"Không rõ",imageCount:data.imageCount||runFiles.length,mode:MODE_NAMES[runMode],files:runFiles.map(item=>item.file.name)};
 el.resultBody.textContent=state.result;el.resultsMeta.textContent="Hoàn tất · "+state.resultMeta.imageCount+" ảnh · "+state.resultMeta.mode+" · "+state.resultMeta.model;
 showToast("Phân tích hoàn tất. Hãy đối chiếu thông tin quan trọng với ảnh gốc.");
 }catch(error){
