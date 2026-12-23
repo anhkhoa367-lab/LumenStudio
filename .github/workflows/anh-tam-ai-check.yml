@@ -1,0 +1,54 @@
+name: Validate Anh Tam AI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "anh-tam-ai/**"
+      - ".github/workflows/anh-tam-ai-check.yml"
+  pull_request:
+    paths:
+      - "anh-tam-ai/**"
+      - ".github/workflows/anh-tam-ai-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Syntax and static-site checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check anh-tam-ai/app.js
+          node --check anh-tam-ai/config.js
+          node --check anh-tam-ai/backend/worker.js
+
+      - name: Check static-site files and relative paths
+        run: |
+          test -s anh-tam-ai/index.html
+          test -s anh-tam-ai/styles.css
+          test -s anh-tam-ai/app.js
+          test -s anh-tam-ai/config.js
+          grep -q 'href="./styles.css"' anh-tam-ai/index.html
+          grep -q 'src="./config.js"' anh-tam-ai/index.html
+          grep -q 'src="./app.js"' anh-tam-ai/index.html
+          grep -q 'apiBaseUrl: ""' anh-tam-ai/config.js
+
+      - name: Confirm no committed API secret
+        run: |
+          if grep -R -nE 'sk-[A-Za-z0-9]{20,}' anh-tam-ai --exclude=README.md; then
+            echo "Potential API key found in project files."
+            exit 1
+          fi
+          echo "No hard-coded OpenAI API key pattern found."
