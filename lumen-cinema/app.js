@@ -1,0 +1,409 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import * as tus from 'https://esm.sh/tus-js-client@4';
+
+const cfg = window.LUMEN_CONFIG || {};
+const BUCKET = 'cinema-videos';
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024 * 1024;
+const configured = Boolean(
+  cfg.supabaseUrl && cfg.supabaseAnonKey &&
+  !String(cfg.supabaseUrl).includes('YOUR_PROJECT_REF') &&
+  !String(cfg.supabaseAnonKey).includes('YOUR_SUPABASE')
+);
+const supabase = configured ? createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+const root = document.getElementById('app');
+
+const state = {
+  user: null, profile: null, videos: [], myVideos: [], profiles: [],
+  page: 'home', modal: null, playing: null, notice: '', noticeType: 'info',
+  filter: 'all', search: '', activeUpload: null, uploadPercent: 0,
+  uploadStatus: '', loading: false
+};
+
+function esc(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];
+  });
+}
+function bytes(value) {
+  const n = Number(value || 0);
+  if (!n) return '0 B';
+  const units = ['B','KB','MB','GB','TB'];
+  const i = Math.min(Math.floor(Math.log(n) / Math.log(1024)), units.length - 1);
+  return (n / Math.pow(1024, i)).toFixed(i > 1 ? 2 : 1) + ' ' + units[i];
+}
+function date(value) {
+  try { return new Date(value).toLocaleDateString('vi-VN'); } catch (_) { return ''; }
+}
+function statusLabel(value) {
+  return ({pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Từ chối',banned:'Đã khóa'})[value] || value;
+}
+function isAdmin() {
+  return Boolean(state.profile && state.profile.role === 'admin' && state.profile.status === 'approved');
+}
+function isApproved() {
+  return Boolean(state.profile && state.profile.status === 'approved');
+}
+function setNotice(message, type) {
+  state.notice = message || '';
+  state.noticeType = type || 'info';
+  render();
+}
+function noticeHTML() {
+  return state.notice ? '<div class="notice ' + esc(state.noticeType) + '">' + esc(state.notice) + '</div>' : '';
+}
+function header() {
+  const avatar = state.profile ? (state.profile.display_name || 'M').slice(0,1).toUpperCase() : 'G';
+  return '<header class="topbar">' +
+    '<a class="brand" href="./"><span class="brand-icon">L</span><span>LUMEN CINEMA<small>YOUR PRIVATE VIDEO WORLD</small></span></a>' +
+    '<nav class="nav">' +
+      '<button data-page="home" class="' + (state.page === 'home' ? 'active' : '') + '">Khám phá</button>' +
+      (isApproved() ? '<button data-page="studio" class="' + (state.page === 'studio' ? 'active' : '') + '">My Studio</button>' : '') +
+      (isAdmin() ? '<button data-page="admin" class="' + (state.page === 'admin' ? 'active' : '') + '">Admin</button>' : '') +
+    '</nav><div class="top-actions">' +
+      (state.user
+        ? '<div class="user-chip"><span class="avatar">' + esc(avatar) + '</span><span class="user-label">' + esc(state.profile ? state.profile.display_name : state.user.email) + '</span></div><button class="btn small" data-action="logout">Đăng xuất</button>'
+        : '<button class="btn small" data-action="auth-login">Đăng nhập</button><button class="btn primary small" data-action="auth-signup">Đăng ký</button>') +
+    '</div></header>';
+}
+function statusPanel() {
+  if (!state.user || !state.profile) return '';
+  if (state.profile.status === 'pending') return '<div class="notice"><strong>Tài khoản đang chờ duyệt.</strong><br>Admin cần phê duyệt trước khi bạn có thể xem thư viện hoặc đăng video.</div>';
+  if (state.profile.status === 'rejected') return '<div class="notice error"><strong>Tài khoản chưa được chấp nhận.</strong><br>Liên hệ Admin nếu bạn cần trao đổi thêm.</div>';
+  if (state.profile.status === 'banned') return '<div class="notice error"><strong>Tài khoản đã bị khóa.</strong><br>Bạn hiện không thể truy cập thư viện.</div>';
+  return '';
+}
+function videoCard(v, index) {
+  const colors = ['p1','p2','p3','p4','p5','p6'];
+  const subtitle = (v.category || 'Video') + ' · ' + bytes(v.size_bytes);
+  return '<article class="video-card" data-action="play" data-id="' + esc(v.id) + '">' +
+    '<div class="poster ' + colors[index % colors.length] + '"><span class="poster-label">LUMEN CINEMA</span><span class="poster-play"></span></div>' +
+    '<div class="card-meta"><div class="card-title">' + esc(v.title) + '</div><div class="card-sub"><span>' + esc(subtitle) + '</span><span>' + date(v.created_at) + '</span></div></div></article>';
+}
+function homePage() {
+  const approved = isApproved();
+  const visible = state.videos.filter(function (v) {
+    const matchesFilter = state.filter === 'all' || v.category === state.filter;
+    const q = state.search.toLowerCase();
+    return matchesFilter && (!q || (v.title + ' ' + v.description + ' ' + v.category).toLowerCase().includes(q));
+  });
+  const categories = Array.from(new Set(state.videos.map(v => v.category || 'Khác')));
+  return '<section class="hero"><div class="hero-copy"><div class="eyebrow">A PRIVATE WORLD OF CINEMA</div><h1>Stories worth<br>pressing play for.</h1><p>Một không gian video riêng tư, nơi cộng đồng chia sẻ những nội dung họ có quyền đăng tải. Khám phá, xem và tạo bộ sưu tập của riêng bạn.</p>' +
+    (approved ? '<button class="btn primary" data-page="studio">Mở My Studio&nbsp; ↗</button>' : '<button class="btn primary" data-action="auth-signup">Tham gia Lumen Cinema&nbsp; ↗</button>') +
+    '</div><div class="hero-orbit"><span class="play-glyph"></span></div></section>' +
+    (configured ? '' : '<div class="notice"><strong>Chưa kết nối cơ sở dữ liệu.</strong> Giao diện đã được cài đặt. Hãy cấu hình Supabase theo hướng dẫn trong <code>README.md</code> để bật đăng ký, đăng nhập, thư viện và upload thật.</div>') +
+    noticeHTML() + statusPanel() +
+    '<div class="section-head"><div><h2>Thư viện video</h2><p>' + (approved ? 'Những video đã được Admin duyệt.' : 'Đăng nhập bằng tài khoản đã được duyệt để xem thư viện.') + '</p></div>' +
+    '<input class="search" id="video-search" placeholder="Tìm video…" value="' + esc(state.search) + '" style="max-width:240px"></div>' +
+    (approved ? '<div class="filters"><button class="filter ' + (state.filter === 'all' ? 'active' : '') + '" data-filter="all">Tất cả</button>' + categories.map(c => '<button class="filter ' + (state.filter === c ? 'active' : '') + '" data-filter="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>' : '') +
+    '<div class="video-grid" style="margin-top:18px">' +
+    (approved && visible.length ? visible.map(videoCard).join('') : '<div class="empty"><strong>' + (approved ? 'Thư viện đang chờ những video đầu tiên.' : 'Thư viện được bảo vệ') + '</strong>' + (approved ? 'Video sẽ xuất hiện sau khi Admin phê duyệt.' : 'Chỉ thành viên đã được Admin duyệt mới xem được video.') + '</div>') +
+    '</div>';
+}
+function uploadForm() {
+  return '<div class="panel"><h3>Đăng video mới</h3><form id="upload-form" class="form-grid">' +
+    '<div class="field"><label for="video-file">Video MP4</label><input id="video-file" name="video" type="file" accept="video/mp4,.mp4" required><span class="help">Hỗ trợ video lớn hơn 1 GB. Giới hạn ứng dụng ban đầu là 50 GB khi dự án lưu trữ đã bật gói và giới hạn phù hợp. Tải lên theo TUS từng phần, có thể tiếp tục khi mất kết nối.</span></div>' +
+    '<div class="field"><label for="video-title">Tiêu đề</label><input id="video-title" name="title" maxlength="120" placeholder="Tên video" required></div>' +
+    '<div class="field"><label for="video-description">Mô tả</label><textarea id="video-description" name="description" maxlength="2000" placeholder="Giới thiệu nội dung video…"></textarea></div>' +
+    '<div class="field"><label for="video-category">Danh mục</label><select id="video-category" name="category"><option>Giải trí</option><option>Học tập</option><option>Trò chơi</option><option>Hướng dẫn</option><option>Khác</option></select></div>' +
+    '<div id="upload-status" class="help">' + esc(state.uploadStatus) + '</div><div class="upload-progress"><span id="upload-bar" style="width:' + state.uploadPercent + '%"></span></div><div class="progress-line"><span id="upload-percent">' + state.uploadPercent + '%</span><span id="upload-detail"></span></div>' +
+    '<div class="row-actions"><button class="btn primary" id="upload-submit" type="submit" ' + (state.activeUpload ? 'disabled' : '') + '>Tải video lên</button><button class="btn" type="button" data-action="pause-upload" ' + (state.activeUpload ? '' : 'disabled') + '>Tạm dừng</button><button class="btn" type="button" data-action="resume-upload" ' + (state.activeUpload ? '' : 'disabled') + '>Tiếp tục</button></div>' +
+    '</form><p class="help">Chỉ đăng video do bạn sở hữu hoặc có quyền chia sẻ. Video mới sẽ ở trạng thái chờ Admin duyệt và mặc định không cho tải xuống.</p></div>';
+}
+function videoRows(list, adminMode) {
+  if (!list.length) return '<div class="empty"><strong>Chưa có video</strong>Video của bạn sẽ xuất hiện ở đây.</div>';
+  return list.map(function (v) {
+    const actions = adminMode
+      ? (v.status === 'pending' ? '<button class="btn teal small" data-action="review-video" data-id="' + esc(v.id) + '" data-status="approved">Duyệt</button><button class="btn danger small" data-action="review-video" data-id="' + esc(v.id) + '" data-status="rejected">Từ chối</button>' : '<button class="btn small" data-action="review-video" data-id="' + esc(v.id) + '" data-status="approved">Đặt đã duyệt</button>') +
+        '<button class="btn small" data-action="toggle-download" data-id="' + esc(v.id) + '" data-enabled="' + (!v.allow_download) + '">' + (v.allow_download ? 'Tắt tải' : 'Cho tải') + '</button>'
+      : '<button class="btn danger small" data-action="delete-own-video" data-id="' + esc(v.id) + '">Xóa</button>';
+    return '<div class="list-row"><div class="row-main"><strong>' + esc(v.title) + ' <span class="pill ' + esc(v.status) + '">' + esc(statusLabel(v.status)) + '</span></strong><small>' + bytes(v.size_bytes) + ' · ' + esc(v.category) + ' · ' + date(v.created_at) + (v.allow_download ? ' · Cho phép tải' : ' · Chỉ xem') + '</small></div><div class="row-actions">' + actions + '</div></div>';
+  }).join('');
+}
+function studioPage() {
+  if (!isApproved()) return '<div class="page-title"><h1>My Studio</h1><p>Khu vực dành cho thành viên đã được duyệt.</p></div>' + statusPanel();
+  const pending = state.myVideos.filter(v => v.status === 'pending').length;
+  const approved = state.myVideos.filter(v => v.status === 'approved').length;
+  return '<div class="page-title"><div class="eyebrow">CREATOR SPACE</div><h1>My Studio</h1><p>Quản lý video của bạn và theo dõi trạng thái xét duyệt.</p></div>' +
+    noticeHTML() + '<div class="stats"><div class="stat"><span>Tổng video</span><strong>' + state.myVideos.length + '</strong></div><div class="stat"><span>Đã duyệt</span><strong>' + approved + '</strong></div><div class="stat"><span>Chờ duyệt</span><strong>' + pending + '</strong></div></div>' +
+    uploadForm() + '<div class="panel"><h3>Video của tôi</h3>' + videoRows(state.myVideos, false) + '</div>';
+}
+function adminPage() {
+  if (!isAdmin()) return '<div class="page-title"><h1>Admin</h1><p>Bạn không có quyền truy cập khu vực này.</p></div>';
+  const pendingMembers = state.profiles.filter(p => p.status === 'pending');
+  const pendingVideos = state.videos.filter(v => v.status === 'pending');
+  return '<div class="page-title"><div class="eyebrow">CONTROL ROOM</div><h1>Admin Dashboard</h1><p>Quản lý thành viên, duyệt video và điều khiển quyền tải xuống.</p></div>' + noticeHTML() +
+    '<div class="stats"><div class="stat"><span>Thành viên</span><strong>' + state.profiles.length + '</strong></div><div class="stat"><span>Chờ duyệt tài khoản</span><strong>' + pendingMembers.length + '</strong></div><div class="stat"><span>Video chờ duyệt</span><strong>' + pendingVideos.length + '</strong></div></div>' +
+    '<div class="panel"><h3>Yêu cầu tham gia</h3>' +
+    (pendingMembers.length ? pendingMembers.map(p => '<div class="list-row"><div class="row-main"><strong>' + esc(p.display_name) + ' <span class="pill pending">Chờ duyệt</span></strong><small>Tham gia ' + date(p.created_at) + ' · ' + esc(p.id) + '</small></div><div class="row-actions"><button class="btn teal small" data-action="review-member" data-id="' + esc(p.id) + '" data-status="approved">Chấp nhận</button><button class="btn danger small" data-action="review-member" data-id="' + esc(p.id) + '" data-status="rejected">Từ chối</button></div></div>').join('') : '<div class="empty">Không có yêu cầu mới.</div>') +
+    '</div><div class="panel"><h3>Kiểm duyệt video</h3>' + videoRows(state.videos, true) + '</div>';
+}
+function modalHTML() {
+  if (state.modal === 'login' || state.modal === 'signup') {
+    const signup = state.modal === 'signup';
+    return '<div class="overlay" data-action="overlay-close"><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><div><div class="eyebrow">LUMEN ACCOUNT</div><h2>' + (signup ? 'Tạo tài khoản' : 'Chào mừng trở lại') + '</h2><p>' + (signup ? 'Đăng ký tự do. Tài khoản cần Admin duyệt trước khi xem video.' : 'Đăng nhập vào không gian video riêng tư.') + '</p></div><button class="close" data-action="close-modal">×</button></div>' +
+    '<form id="auth-form" class="form-grid">' + (signup ? '<div class="field"><label>Tên hiển thị</label><input name="display_name" required maxlength="60" placeholder="Tên của bạn"></div>' : '') +
+    '<div class="field"><label>Email</label><input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div><div class="field"><label>Mật khẩu</label><input name="password" type="password" minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" required placeholder="Ít nhất 8 ký tự"></div>' +
+    '<button class="btn primary" type="submit">' + (signup ? 'Đăng ký' : 'Đăng nhập') + '</button></form><p class="help">' + (signup ? 'Đã có tài khoản? <button class="link-button" data-action="auth-login">Đăng nhập</button>' : 'Chưa có tài khoản? <button class="link-button" data-action="auth-signup">Đăng ký</button>') + '</p></div></div>';
+  }
+  if (state.playing) {
+    const v = state.playing.video;
+    return '<div class="overlay" data-action="overlay-close"><div class="modal wide" role="dialog" aria-modal="true"><div class="modal-head"><div><div class="eyebrow">NOW PLAYING</div><h2>' + esc(v.title) + '</h2></div><button class="close" data-action="close-player">×</button></div>' +
+    '<video class="video-player" controls autoplay playsinline controlsList="' + (v.allow_download ? '' : 'nodownload') + '" src="' + esc(state.playing.url) + '"></video><div class="player-meta"><div><h3>' + esc(v.title) + '</h3><p>' + esc(v.description || '') + '</p></div>' + (v.allow_download ? '<a class="btn primary" href="' + esc(state.playing.downloadUrl || state.playing.url) + '" download="' + esc(v.original_filename) + '">Tải video</a>' : '<span class="pill">Chỉ xem trực tuyến</span>') + '</div></div></div>';
+  }
+  return '';
+}
+function render() {
+  let page = state.page === 'studio' ? studioPage() : (state.page === 'admin' ? adminPage() : homePage());
+  root.innerHTML = '<div class="shell">' + header() + '<main>' + page + '</main><footer class="footer"><span>© ' + new Date().getFullYear() + ' LUMEN CINEMA</span><span>Private by design · Share content you have permission to distribute</span></footer></div>' + modalHTML();
+}
+async function loadAccount() {
+  if (!state.user) { state.profile = null; state.videos = []; state.myVideos = []; state.profiles = []; render(); return; }
+  const profileResult = await supabase.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
+  if (profileResult.error) throw profileResult.error;
+  state.profile = profileResult.data;
+  if (isApproved()) {
+    const videoResult = await supabase.from('videos').select('*').order('created_at', {ascending:false});
+    if (videoResult.error) throw videoResult.error;
+    state.videos = videoResult.data || [];
+    state.myVideos = state.videos.filter(v => v.user_id === state.user.id);
+    if (isAdmin()) {
+      const profileList = await supabase.from('profiles').select('*').order('created_at', {ascending:false});
+      if (profileList.error) throw profileList.error;
+      state.profiles = profileList.data || [];
+    }
+  } else {
+    state.videos = []; state.myVideos = []; state.profiles = [];
+  }
+  render();
+}
+async function refresh() {
+  if (!configured) { render(); return; }
+  try {
+    const result = await supabase.auth.getSession();
+    state.user = result.data.session ? result.data.session.user : null;
+    await loadAccount();
+  } catch (err) {
+    state.notice = err.message || 'Không thể kết nối dữ liệu.';
+    state.noticeType = 'error';
+    render();
+  }
+}
+async function playVideo(id) {
+  const v = state.videos.find(x => x.id === id) || state.myVideos.find(x => x.id === id);
+  if (!v) return;
+  if (v.status !== 'approved' && !isAdmin() && v.user_id !== state.user.id) return;
+  const result = await supabase.storage.from(BUCKET).createSignedUrl(v.object_path, 1800);
+  if (result.error) { setNotice('Không thể mở video: ' + result.error.message, 'error'); return; }
+  let downloadUrl = result.data.signedUrl;
+  if (v.allow_download) {
+    const dl = await supabase.storage.from(BUCKET).createSignedUrl(v.object_path, 1800, {download: v.original_filename});
+    if (!dl.error) downloadUrl = dl.data.signedUrl;
+  }
+  state.playing = {video:v, url:result.data.signedUrl, downloadUrl:downloadUrl};
+  render();
+}
+async function startUpload(form) {
+  if (!isApproved()) { setNotice('Tài khoản cần được Admin duyệt trước khi đăng video.', 'error'); return; }
+  if (!configured) { setNotice('Chưa cấu hình dịch vụ lưu trữ.', 'error'); return; }
+  const data = new FormData(form);
+  const file = data.get('video');
+  const title = String(data.get('title') || '').trim();
+  if (!(file instanceof File) || !file.size) { setNotice('Hãy chọn một file video MP4.', 'error'); return; }
+  if (!/\.mp4$/i.test(file.name) || (file.type && file.type !== 'video/mp4')) { setNotice('Hiện tại LUMEN CINEMA chỉ nhận video MP4.', 'error'); return; }
+  if (file.size > MAX_UPLOAD_BYTES) { setNotice('File vượt quá giới hạn ứng dụng 50 GB.', 'error'); return; }
+  if (!title) { setNotice('Hãy nhập tiêu đề video.', 'error'); return; }
+  const sessionResult = await supabase.auth.getSession();
+  const session = sessionResult.data.session;
+  if (!session) { setNotice('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.', 'error'); return; }
+  const ext = file.name.toLowerCase().endsWith('.mp4') ? 'mp4' : 'mp4';
+  const objectPath = state.user.id + '/' + crypto.randomUUID() + '.' + ext;
+  const endpoint = cfg.storageEndpoint || cfg.supabaseUrl.replace('.supabase.co', '.storage.supabase.co') + '/storage/v1/upload/resumable';
+  const upload = new tus.Upload(file, {
+    endpoint: endpoint,
+    retryDelays: [0, 3000, 5000, 10000, 20000],
+    chunkSize: 6 * 1024 * 1024,
+    headers: {
+      authorization: 'Bearer ' + session.access_token,
+      apikey: cfg.supabaseAnonKey,
+      'x-upsert': 'false'
+    },
+    metadata: {
+      bucketName: BUCKET,
+      objectName: objectPath,
+      contentType: 'video/mp4',
+      cacheControl: '3600'
+    },
+    removeFingerprintOnSuccess: true,
+    onError: function (err) {
+      state.uploadStatus = 'Tải lên gặp lỗi: ' + err.message;
+      state.activeUpload = null;
+      render();
+    },
+    onProgress: function (uploaded, total) {
+      state.uploadPercent = Math.floor((uploaded / total) * 100);
+      const bar = document.getElementById('upload-bar');
+      const pct = document.getElementById('upload-percent');
+      const detail = document.getElementById('upload-detail');
+      const status = document.getElementById('upload-status');
+      if (bar) bar.style.width = state.uploadPercent + '%';
+      if (pct) pct.textContent = state.uploadPercent + '%';
+      if (detail) detail.textContent = bytes(uploaded) + ' / ' + bytes(total);
+      if (status) status.textContent = 'Đang tải lên video…';
+    },
+    onSuccess: async function () {
+      state.uploadStatus = 'Upload hoàn tất. Đang gửi video chờ Admin duyệt…';
+      state.uploadPercent = 100;
+      state.activeUpload = null;
+      const inserted = await supabase.from('videos').insert({
+        user_id: state.user.id,
+        title: title,
+        description: String(data.get('description') || ''),
+        category: String(data.get('category') || 'Khác'),
+        object_path: objectPath,
+        original_filename: file.name,
+        mime_type: 'video/mp4',
+        size_bytes: file.size,
+        status: 'pending',
+        allow_download: false
+      });
+      if (inserted.error) {
+        state.uploadStatus = 'File đã tải lên kho lưu trữ nhưng chưa tạo được bản ghi video: ' + inserted.error.message;
+        setNotice(state.uploadStatus, 'error');
+      } else {
+        state.uploadStatus = 'Đã tải video thành công. Video đang chờ Admin duyệt.';
+        state.uploadPercent = 100;
+        await loadAccount();
+        setNotice('Video đã được tải lên và đang chờ Admin duyệt.', 'success');
+      }
+    }
+  });
+  state.activeUpload = upload;
+  state.uploadPercent = 0;
+  state.uploadStatus = 'Đang chuẩn bị tải lên…';
+  render();
+  try {
+    const previous = await upload.findPreviousUploads();
+    if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+    upload.start();
+  } catch (err) {
+    state.activeUpload = null;
+    setNotice('Không thể bắt đầu upload: ' + err.message, 'error');
+  }
+}
+async function handleAuth(form) {
+  const data = new FormData(form);
+  const email = String(data.get('email') || '').trim();
+  const password = String(data.get('password') || '');
+  if (state.modal === 'signup') {
+    const displayName = String(data.get('display_name') || '').trim();
+    const result = await supabase.auth.signUp({email, password, options:{data:{display_name:displayName}}});
+    if (result.error) throw result.error;
+    state.modal = null;
+    state.notice = 'Đăng ký đã được gửi. Tài khoản sẽ ở trạng thái chờ Admin duyệt. Nếu dự án yêu cầu xác nhận email, hãy kiểm tra hộp thư của bạn.';
+    state.noticeType = 'success';
+    if (result.data.user && result.data.session) {
+      state.user = result.data.user;
+      await loadAccount();
+    } else render();
+  } else {
+    const result = await supabase.auth.signInWithPassword({email, password});
+    if (result.error) throw result.error;
+    state.modal = null;
+    state.user = result.data.user;
+    await loadAccount();
+  }
+}
+async function adminAction(action, id, status, enabled) {
+  let result;
+  if (action === 'member') result = await supabase.rpc('admin_set_member_status', {target_user:id, new_status:status});
+  if (action === 'video') result = await supabase.rpc('admin_review_video', {target_video:id, new_status:status, download_enabled:Boolean(enabled)});
+  if (result && result.error) throw result.error;
+  await loadAccount();
+  setNotice('Đã cập nhật thành công.', 'success');
+}
+
+root.addEventListener('click', async function (event) {
+  const target = event.target.closest('[data-action],[data-page],[data-filter]');
+  if (!target) return;
+  const action = target.getAttribute('data-action');
+  try {
+    if (target.hasAttribute('data-page')) {
+      state.page = target.getAttribute('data-page');
+      state.notice = '';
+      render();
+      return;
+    }
+    if (target.hasAttribute('data-filter')) {
+      state.filter = target.getAttribute('data-filter');
+      render();
+      return;
+    }
+    if (action === 'auth-login') { state.modal = 'login'; render(); }
+    else if (action === 'auth-signup') { state.modal = 'signup'; render(); }
+    else if (action === 'close-modal' || action === 'close-player') { state.modal = null; state.playing = null; render(); }
+    else if (action === 'overlay-close' && event.target === target) { state.modal = null; state.playing = null; render(); }
+    else if (action === 'logout') { await supabase.auth.signOut(); state.user = null; state.profile = null; state.page = 'home'; await loadAccount(); }
+    else if (action === 'play') await playVideo(target.getAttribute('data-id'));
+    else if (action === 'review-member') await adminAction('member', target.getAttribute('data-id'), target.getAttribute('data-status'), false);
+    else if (action === 'review-video') {
+      const id = target.getAttribute('data-id');
+      const status = target.getAttribute('data-status');
+      const current = state.videos.find(v => v.id === id);
+      await adminAction('video', id, status, current ? current.allow_download : false);
+    }
+    else if (action === 'toggle-download') {
+      const id = target.getAttribute('data-id');
+      const current = state.videos.find(v => v.id === id);
+      await adminAction('video', id, current.status, target.getAttribute('data-enabled') === 'true');
+    }
+    else if (action === 'delete-own-video') {
+      const id = target.getAttribute('data-id');
+      const v = state.myVideos.find(x => x.id === id);
+      if (v && confirm('Xóa video này khỏi My Studio?')) {
+        const removed = await supabase.storage.from(BUCKET).remove([v.object_path]);
+        if (removed.error) throw removed.error;
+        const deleted = await supabase.from('videos').delete().eq('id', id);
+        if (deleted.error) throw deleted.error;
+        await loadAccount();
+        setNotice('Đã xóa video.', 'success');
+      }
+    }
+    else if (action === 'pause-upload' && state.activeUpload) { state.activeUpload.abort(); state.uploadStatus = 'Đã tạm dừng. Có thể bấm Tiếp tục để khôi phục phiên tải.'; render(); }
+    else if (action === 'resume-upload') setNotice('Để tiếp tục một lần upload đã tạm dừng, hãy chọn lại cùng file và gửi lại biểu mẫu. Trình tải sẽ tìm phiên TUS trước đó.', 'info');
+  } catch (err) {
+    setNotice(err.message || 'Đã xảy ra lỗi.', 'error');
+  }
+});
+root.addEventListener('submit', async function (event) {
+  const form = event.target;
+  if (form.id === 'auth-form') {
+    event.preventDefault();
+    const submit = form.querySelector('button[type=submit]');
+    submit.disabled = true;
+    try { await handleAuth(form); }
+    catch (err) { setNotice(err.message || 'Không thể xử lý tài khoản.', 'error'); state.modal = 'login'; }
+    finally { if (submit.isConnected) submit.disabled = false; }
+  }
+  if (form.id === 'upload-form') {
+    event.preventDefault();
+    try { await startUpload(form); }
+    catch (err) { setNotice(err.message || 'Upload thất bại.', 'error'); }
+  }
+});
+root.addEventListener('input', function (event) {
+  if (event.target.id === 'video-search') {
+    state.search = event.target.value;
+    const cursor = event.target.selectionStart;
+    render();
+    const input = document.getElementById('video-search');
+    if (input) { input.focus(); input.setSelectionRange(cursor, cursor); }
+  }
+});
+
+if (configured) {
+  supabase.auth.onAuthStateChange(function (_event, session) {
+    state.user = session ? session.user : null;
+    Promise.resolve().then(loadAccount).catch(err => setNotice(err.message, 'error'));
+  });
+}
+refresh();
