@@ -104,6 +104,71 @@ window.ANH_TAM_CONFIG = Object.freeze({
 
 Commit file config.js lên nhánh main. Tải lại trang sau khi GitHub Pages cập nhật. Đèn trạng thái phải chuyển sang AI ONLINE.
 
+## Triển khai Worker ngay từ GitHub Actions
+
+Đã có workflow thủ công tại **.github/workflows/deploy-anh-tam-ai-api.yml**. Workflow sẽ triển khai Worker và tải khóa OpenAI lên Worker dưới dạng Secret; khóa không nằm trong file của repository.
+
+Cần một tài khoản Cloudflare và một khóa OpenAI API do người lớn/chủ tài khoản quản lý. Việc gọi API có thể tính phí. Trước khi bật website công khai, hãy đặt hạn mức chi tiêu và theo dõi sử dụng trong tài khoản API.
+
+### A. Tạo Cloudflare KV namespace một lần
+
+Trong Cloudflare Dashboard, mở **Workers & Pages → Storage & databases → KV → Create namespace**. Tạo namespace tên **anh-tam-ai-rate-limit**, rồi sao chép Namespace ID. Không cần chia sẻ ID này trong cuộc trò chuyện.
+
+### B. Tạo Cloudflare API token
+
+Trong Cloudflare Dashboard, mở **Manage Account → Account API tokens → Create Token**. Tạo token tùy chỉnh với quyền **Edit Cloudflare Workers**, giới hạn đúng tài khoản Cloudflare cần triển khai. Không dùng Global API Key và không gửi token cho người khác.
+
+### C. Thêm GitHub Actions secrets và variable
+
+Trong repository LumenStudio, mở **Settings → Secrets and variables → Actions**.
+
+Tạo ba **Repository secrets**:
+
+- **CLOUDFLARE_API_TOKEN**: token vừa tạo.
+- **CLOUDFLARE_ACCOUNT_ID**: Account ID trong Cloudflare Dashboard.
+- **OPENAI_API_KEY**: khóa OpenAI API do chủ tài khoản/người lớn quản lý.
+
+Tạo một **Repository variable**:
+
+- **RATE_LIMIT_KV_ID**: Namespace ID đã sao chép ở bước A.
+
+Giữ các giá trị này trong trang Secrets/Variables. Không dán chúng vào issue, commit, file config.js hoặc cuộc trò chuyện.
+
+### D. Chạy workflow triển khai
+
+Trong GitHub, mở tab **Actions → Deploy Anh Tam AI API → Run workflow**. Workflow kiểm tra đủ cấu hình, chèn Namespace ID vào cấu hình trong môi trường chạy và triển khai Worker. Khóa OPENAI_API_KEY được chuyển cho Cloudflare dưới dạng Worker Secret bằng tính năng secrets của action chính thức.
+
+Khi workflow thành công, mở log bước deploy để xem địa chỉ Worker workers.dev. Địa chỉ có dạng:
+
+~~~text
+https://anh-tam-ai-api.<workers-subdomain>.workers.dev
+~~~
+
+Kiểm tra endpoint /api/health. Health phải báo ok: true, configured: true, rateLimitConfigured: true.
+
+### E. Kết nối URL Worker với giao diện
+
+Mở file anh-tam-ai/config.js trên GitHub và sửa apiBaseUrl thành địa chỉ Worker thật:
+
+~~~js
+window.ANH_TAM_CONFIG = Object.freeze({
+  apiBaseUrl: "https://TEN-WORKER.workers.dev"
+});
+~~~
+
+Lưu thay đổi bằng commit. Đợi GitHub Pages deploy xong rồi tải lại website. Trạng thái phía trên phải hiện **AI ONLINE**.
+
+### Nếu workflow báo lỗi
+
+- Thiếu secret/variable: kiểm tra đúng tên ở bước C.
+- KV ID không hợp lệ: sao chép lại Namespace ID, không dùng tên namespace.
+- Token bị từ chối: kiểm tra quyền Edit Cloudflare Workers và đúng Cloudflare account.
+- Không triển khai được Worker: mở log bước Deploy để xem thông báo Cloudflare.
+- Health báo configured: false: kiểm tra Worker secret OPENAI_API_KEY.
+- Health báo rateLimitConfigured: false: kiểm tra KV binding trong wrangler.toml và Namespace ID.
+
+CORS chỉ giới hạn trình duyệt từ origin đã cho phép, không phải hệ thống xác thực. Giới hạn lượt gọi theo IP trong Worker là lớp bảo vệ cơ bản; website công khai vẫn có nguy cơ bị người khác gọi API và phát sinh chi phí. Hãy đặt hạn mức API, theo dõi chi tiêu và chỉ bật dịch vụ khi có người lớn/chủ tài khoản giám sát.
+
 ## Phát triển và kiểm thử
 
 Có thể mở index.html qua một static server để kiểm tra giao diện. Tránh mở trực tiếp bằng file:// vì trình duyệt có thể chặn một số tính năng.
