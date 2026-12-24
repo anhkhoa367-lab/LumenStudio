@@ -9,6 +9,7 @@ const configured = Boolean(
   !String(cfg.supabaseUrl).includes('YOUR_PROJECT_REF') &&
   !String(cfg.supabaseAnonKey).includes('YOUR_SUPABASE')
 );
+const googleEnabled = configured && cfg.googleEnabled === true;
 const supabase = configured ? createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 const root = document.getElementById('app');
 
@@ -161,8 +162,8 @@ function authScreen() {
     '<div class="field"><label for="auth-password">Mật khẩu</label><input id="auth-password" name="password" type="password" minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" required placeholder="Ít nhất 8 ký tự"></div>' +
     (!signup ? '<div class="auth-forgot"><span></span><button type="button" class="text-button" data-action="forgot-password">Quên mật khẩu?</button></div>' : '') +
     '<button class="btn primary auth-submit" type="submit" ' + (configured ? '' : 'disabled') + '>' + (signup ? 'TẠO TÀI KHOẢN' : 'ĐĂNG NHẬP') + '</button></form>' +
-    '<div class="auth-divider"><span>HOẶC</span></div>' +
-    '<button class="btn google-button" type="button" data-action="google-auth" ' + (configured ? '' : 'disabled') + '><span class="google-g">G</span> Tiếp tục với Google</button>' +
+    (googleEnabled ? '<div class="auth-divider"><span>HOẶC</span></div>' +
+      '<button class="btn google-button" type="button" data-action="google-auth"><span class="google-g">G</span> Tiếp tục với Google</button>' : '') +
     '<p class="auth-switch">' + (signup ? 'Đã có tài khoản?' : 'Chưa có tài khoản?') + ' <button class="text-button" data-action="auth-mode" data-mode="' + (signup ? 'login' : 'signup') + '">' + (signup ? 'Đăng nhập' : 'Đăng ký ngay') + '</button></p>' +
     '<p class="auth-legal">Bằng việc tiếp tục, bạn xác nhận chỉ tải lên hoặc chia sẻ video mà bạn có quyền sử dụng.</p>' +
     '</div></section></main>';
@@ -376,7 +377,7 @@ root.addEventListener('click', async function (event) {
     else if (action === 'auth-signup') { state.authMode = 'signup'; state.modal = null; state.notice = ''; render(); }
     else if (action === 'auth-mode') { state.authMode = target.getAttribute('data-mode') === 'signup' ? 'signup' : 'login'; state.notice = ''; render(); }
     else if (action === 'google-auth') {
-      if (!configured) throw new Error('Cần kết nối Supabase trước khi đăng nhập bằng Google.');
+      if (!googleEnabled) throw new Error('Đăng nhập Google chưa được cấu hình. Hãy dùng email và mật khẩu.');
       const redirectTo = window.location.origin + window.location.pathname;
       const oauth = await supabase.auth.signInWithOAuth({provider:'google', options:{redirectTo}});
       if (oauth.error) throw oauth.error;
