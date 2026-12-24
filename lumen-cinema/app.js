@@ -359,8 +359,8 @@ async function handleAuth(form) {
 async function verifyEmailOtp(form) {
   if (!state.otpEmail) throw new Error('Hãy yêu cầu mã đăng nhập trước.');
   const data = new FormData(form);
-  const token = String(data.get('token') || '').replace(/\\s/g, '');
-  if (!/^\\d{6}$/.test(token)) throw new Error('Mã xác minh phải gồm đúng 6 chữ số.');
+  const token = String(data.get('token') || '').replace(/\s/g, '');
+  if (!/^\d{6}$/.test(token)) throw new Error('Mã xác minh phải gồm đúng 6 chữ số.');
   const result = await supabase.auth.verifyOtp({
     email: state.otpEmail,
     token: token,
@@ -398,9 +398,9 @@ root.addEventListener('click', async function (event) {
       render();
       return;
     }
-    if (action === 'auth-login') { state.authMode = 'login'; state.modal = null; state.notice = ''; render(); }
-    else if (action === 'auth-signup') { state.authMode = 'signup'; state.modal = null; state.notice = ''; render(); }
-    else if (action === 'auth-mode') { state.authMode = target.getAttribute('data-mode') === 'signup' ? 'signup' : 'login'; state.notice = ''; render(); }
+    if (action === 'auth-login') { state.authMode = 'login'; state.otpEmail = ''; state.modal = null; state.notice = ''; render(); }
+    else if (action === 'auth-signup') { state.authMode = 'signup'; state.otpEmail = ''; state.modal = null; state.notice = ''; render(); }
+    else if (action === 'auth-mode') { state.authMode = target.getAttribute('data-mode') === 'signup' ? 'signup' : 'login'; state.otpEmail = ''; state.notice = ''; render(); }
     else if (action === 'google-auth') {
       if (!googleEnabled) throw new Error('Đăng nhập Google chưa được cấu hình. Hãy dùng email và mật khẩu.');
       const redirectTo = window.location.origin + window.location.pathname;
