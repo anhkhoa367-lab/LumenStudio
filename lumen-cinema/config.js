@@ -4,6 +4,7 @@
 window.LUMEN_CONFIG = {
   supabaseUrl: "https://ndjdqanjqhvaptmvmjwv.supabase.co",
   supabaseAnonKey: "sb_publishable_VJiCNz-5_dHY68vG7nCxwA_YMT7TCBC",
+  googleEnabled: false, // Set true only after configuring the Google provider in Supabase.
   // Direct Supabase Storage hostname used for resumable TUS uploads.
   storageEndpoint: "https://ndjdqanjqhvaptmvmjwv.storage.supabase.co/storage/v1/upload/resumable"
 };
