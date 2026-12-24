@@ -33,8 +33,9 @@ References:
 
 The first screen is a dedicated sign-in / registration page. It supports:
 
-1. **Email + password** (recommended default): works with Supabase Auth's email provider. New accounts are created as Pending by the database trigger and cannot view the video library until Admin approval.
-2. **Google sign-in**: implemented with Supabase OAuth. It will work only after the Google provider is configured in your Supabase project.
+1. **Email + password**: implemented with Supabase Auth. New accounts are created as Pending by the database trigger and cannot view the video library until Admin approval.
+2. **Email OTP (6-digit code)**: code is prepared for existing, email-confirmed accounts only. It is disabled by default in `config.js` (`emailOtpEnabled: false`) until the Supabase email template includes `{{ .Token }}` and actual delivery has been tested. The OTP request uses `shouldCreateUser: false`, so it cannot create a new account.
+3. **Google sign-in**: implemented with Supabase OAuth, but hidden/disabled by default. It will work only after the Google provider is configured in Supabase.
 
 ### Configure Google sign-in (optional)
 
