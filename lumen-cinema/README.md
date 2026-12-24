@@ -10,7 +10,7 @@ A private, member-moderated MP4 community. This folder is independent of the exi
 - Admin can approve/reject members and videos and control the download button per video.
 - Private Storage bucket with signed playback URLs.
 - Resumable TUS uploads with progress and retry support.
-- MP4 files up to **50 GB** are allowed by the app when the storage project and bucket are configured for that size.
+- The app's client-side upper bound is **50 GB**, but the current Supabase Free bucket is deliberately limited to **50 MiB per file**. Actual uploads are also restricted by the Supabase plan and global Storage limit.
 
 ## Important: large videos are not stored on GitHub
 
@@ -21,7 +21,7 @@ Supabase plan limits change. Current published documentation says:
 - Pro and above: global limit configurable up to 500 GB.
 - The current upload restrictions documentation lists resumable/S3 uploads up to 50 GB.
 
-The app therefore uses 50 GiB as its initial maximum. The storage plan, global file-size limit, bucket limit, bandwidth and storage quota must all permit the video. Uploads require an Internet connection. Users who watch from another location also need Internet access.
+The website's current UI cap is 50 GB; this is not a promise that the current project can accept 50 GB files. The live bucket created by `schema.sql` is set to 50 MiB so it works on the Free plan. To accept files larger than 1 GB, the project owner must use a plan that permits the size, raise the global Storage limit, and then run `supabase/upgrade-storage-limit.sql` to raise the bucket limit. Uploads and playback require an Internet connection.
 
 References:
 - https://supabase.com/docs/guides/storage/uploads/resumable-uploads
@@ -54,24 +54,19 @@ Do not paste a Google Client Secret into the website source code. It belongs onl
 
 Create a project in the Supabase dashboard. Keep the database password private. For video files over 1 GB, a Free project is not sufficient: upgrade to a plan and configure limits that support the desired file size.
 
-### 2. Configure the Storage global limit
+### 2. Current Storage limit
 
-In Supabase Dashboard:
-1. Open **Storage** settings.
-2. Set **Global file size limit** to a value that allows your planned uploads (for example 50 GB).
-3. Confirm the project plan permits that value.
+The current project is on the Free plan, so the bucket is limited to **50 MiB per MP4**. That is the current working limit; a file larger than this will be rejected. Do not run the large-upload upgrade SQL on the Free plan.
 
-### 3. Create database tables and bucket
+When the project owner later has a plan that permits files over 1 GB, first raise **Storage → Global file size limit** in the Supabase Dashboard, then run `supabase/upgrade-storage-limit.sql` to raise this bucket's own limit. The TUS upload implementation supports resumable uploads; the project plan and Supabase's currently published protocol limit still apply.
 
-Open **SQL Editor** and run all of `supabase/schema.sql`.
+### 3. Database setup already applied
 
-This creates:
+`supabase/schema.sql` has been applied to the connected project. It created:
 - `profiles` and `videos` tables
 - Row Level Security policies
 - Admin-only moderation functions
-- A private `cinema-videos` bucket with MP4 restriction and a 50 GB bucket limit
-
-If the bucket statement fails because the global limit is lower, finish step 2 first and rerun the bucket statement.
+- A private `cinema-videos` bucket restricted to MP4 and currently limited to 50 MiB per file.
 
 ### 4. Configure the public browser client
 
@@ -79,9 +74,7 @@ Open **Project Settings → API** (or the project's API Keys panel) and copy:
 - Project URL
 - Publishable key (or legacy anon key)
 
-Edit `config.js`:
-- Replace `YOUR_PROJECT_REF` in the URL and storage endpoint.
-- Replace `YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY` with the publishable/anon key.
+`config.js` is already populated with this project's URL and its public publishable key. That key is meant for browser use; never replace it with a service-role/secret key.
 
 Never use the `service_role` key in `config.js`, HTML, JavaScript, GitHub Pages, or any public client code.
 
@@ -96,7 +89,7 @@ Do not give Admin privileges through the public registration form.
 
 ### 6. Configure Auth URLs
 
-In Supabase **Authentication → URL Configuration**, add your deployed site URL to the allowed Site URL / Redirect URLs. For this subfolder on the current GitHub Pages project, the expected URL is:
+In Supabase **Authentication → URL Configuration**, set the **Site URL** and add the same address under **Redirect URLs**. For this app's GitHub Pages subfolder, use:
 
 `https://anhkhoa367-lab.github.io/LumenStudio/lumen-cinema/`
 
