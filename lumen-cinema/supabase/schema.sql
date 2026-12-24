@@ -117,7 +117,11 @@ using (user_id = auth.uid() or public.is_admin());
 revoke all on public.profiles from anon, authenticated;
 revoke all on public.videos from anon, authenticated;
 grant select on public.profiles to authenticated;
-grant select, insert, delete on public.videos to authenticated;
+grant select, delete on public.videos to authenticated;
+-- Members may only insert descriptive fields. Review status and download permission
+-- must keep their safe defaults and can only be changed by the Admin RPC below.
+grant insert (user_id, title, description, category, object_path, original_filename, mime_type, size_bytes)
+on public.videos to authenticated;
 grant update (title, description, category) on public.videos to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 
