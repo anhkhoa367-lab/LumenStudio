@@ -17,7 +17,7 @@ const state = {
   user: null, profile: null, videos: [], myVideos: [], profiles: [],
   page: 'home', modal: null, authMode: 'login', playing: null, notice: '', noticeType: 'info',
   filter: 'all', search: '', activeUpload: null, uploadPercent: 0,
-  uploadStatus: '', loading: false
+  uploadStatus: '', loading: false, otpEmail: ''
 };
 
 function esc(value) {
@@ -162,6 +162,14 @@ function authScreen() {
     '<div class="field"><label for="auth-password">Mật khẩu</label><input id="auth-password" name="password" type="password" minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" required placeholder="Ít nhất 8 ký tự"></div>' +
     (!signup ? '<div class="auth-forgot"><span></span><button type="button" class="text-button" data-action="forgot-password">Quên mật khẩu?</button></div>' : '') +
     '<button class="btn primary auth-submit" type="submit" ' + (configured ? '' : 'disabled') + '>' + (signup ? 'TẠO TÀI KHOẢN' : 'ĐĂNG NHẬP') + '</button></form>' +
+    (!signup && cfg.emailOtpEnabled === true
+      ? '<div class="auth-divider"><span>HOẶC</span></div>' +
+        (state.otpEmail
+          ? '<p class="help">Mã đăng nhập đã được yêu cầu cho <strong>' + esc(state.otpEmail) + '</strong>. Kiểm tra hộp thư rồi nhập mã 6 số.</p>' +
+            '<form id="otp-verify-form" class="form-grid"><div class="field"><label for="otp-token">Mã xác minh</label><input id="otp-token" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required placeholder="123456"></div><button class="btn primary" type="submit">XÁC MINH VÀ ĐĂNG NHẬP</button></form>' +
+            '<div class="row-actions"><button class="btn small" type="button" data-action="resend-email-otp">Gửi lại mã</button><button class="btn small" type="button" data-action="change-otp-email">Đổi email</button></div>'
+          : '<button class="btn google-button" type="button" data-action="send-email-otp">Đăng nhập bằng mã gửi qua email</button>')
+      : '') +
     (googleEnabled ? '<div class="auth-divider"><span>HOẶC</span></div>' +
       '<button class="btn google-button" type="button" data-action="google-auth"><span class="google-g">G</span> Tiếp tục với Google</button>' : '') +
     '<p class="auth-switch">' + (signup ? 'Đã có tài khoản?' : 'Chưa có tài khoản?') + ' <button class="text-button" data-action="auth-mode" data-mode="' + (signup ? 'login' : 'signup') + '">' + (signup ? 'Đăng nhập' : 'Đăng ký ngay') + '</button></p>' +
@@ -348,6 +356,23 @@ async function handleAuth(form) {
     await loadAccount();
   }
 }
+async function verifyEmailOtp(form) {
+  if (!state.otpEmail) throw new Error('Hãy yêu cầu mã đăng nhập trước.');
+  const data = new FormData(form);
+  const token = String(data.get('token') || '').replace(/\\s/g, '');
+  if (!/^\\d{6}$/.test(token)) throw new Error('Mã xác minh phải gồm đúng 6 chữ số.');
+  const result = await supabase.auth.verifyOtp({
+    email: state.otpEmail,
+    token: token,
+    type: 'email'
+  });
+  if (result.error) throw result.error;
+  state.user = result.data.user;
+  state.otpEmail = '';
+  await loadAccount();
+  setNotice('Đăng nhập bằng email OTP thành công.', 'success');
+}
+
 async function adminAction(action, id, status, enabled) {
   let result;
   if (action === 'member') result = await supabase.rpc('admin_set_member_status', {target_user:id, new_status:status});
@@ -381,6 +406,28 @@ root.addEventListener('click', async function (event) {
       const redirectTo = window.location.origin + window.location.pathname;
       const oauth = await supabase.auth.signInWithOAuth({provider:'google', options:{redirectTo}});
       if (oauth.error) throw oauth.error;
+    }
+    else if (action === 'send-email-otp' || action === 'resend-email-otp') {
+      if (cfg.emailOtpEnabled !== true) throw new Error('Đăng nhập bằng mã email hiện chưa được bật.');
+      const emailInput = document.getElementById('auth-email');
+      const email = action === 'resend-email-otp'
+        ? state.otpEmail
+        : (emailInput ? emailInput.value.trim() : '');
+      if (!email) throw new Error('Hãy nhập email trước khi yêu cầu mã đăng nhập.');
+      const otp = await supabase.auth.signInWithOtp({
+        email: email,
+        options: {shouldCreateUser:false}
+      });
+      if (otp.error) throw otp.error;
+      state.otpEmail = email;
+      state.notice = 'Đã gửi yêu cầu mã đăng nhập. Kiểm tra hộp thư và thư mục Spam.';
+      state.noticeType = 'success';
+      render();
+    }
+    else if (action === 'change-otp-email') {
+      state.otpEmail = '';
+      state.notice = '';
+      render();
     }
     else if (action === 'forgot-password') {
       const emailInput = document.getElementById('auth-email');
@@ -437,6 +484,14 @@ root.addEventListener('submit', async function (event) {
     event.preventDefault();
     try { await startUpload(form); }
     catch (err) { setNotice(err.message || 'Upload thất bại.', 'error'); }
+  }
+  if (form.id === 'otp-verify-form') {
+    event.preventDefault();
+    const submit = form.querySelector('button[type=submit]');
+    if (submit) submit.disabled = true;
+    try { await verifyEmailOtp(form); }
+    catch (err) { setNotice(err.message || 'Không thể xác minh mã email.', 'error'); }
+    finally { if (submit && submit.isConnected) submit.disabled = false; }
   }
 });
 root.addEventListener('input', function (event) {
