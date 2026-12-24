@@ -14,7 +14,7 @@ const root = document.getElementById('app');
 
 const state = {
   user: null, profile: null, videos: [], myVideos: [], profiles: [],
-  page: 'home', modal: null, playing: null, notice: '', noticeType: 'info',
+  page: 'home', modal: null, authMode: 'login', playing: null, notice: '', noticeType: 'info',
   filter: 'all', search: '', activeUpload: null, uploadPercent: 0,
   uploadStatus: '', loading: false
 };
@@ -137,6 +137,37 @@ function adminPage() {
     (pendingMembers.length ? pendingMembers.map(p => '<div class="list-row"><div class="row-main"><strong>' + esc(p.display_name) + ' <span class="pill pending">Chờ duyệt</span></strong><small>Tham gia ' + date(p.created_at) + ' · ' + esc(p.id) + '</small></div><div class="row-actions"><button class="btn teal small" data-action="review-member" data-id="' + esc(p.id) + '" data-status="approved">Chấp nhận</button><button class="btn danger small" data-action="review-member" data-id="' + esc(p.id) + '" data-status="rejected">Từ chối</button></div></div>').join('') : '<div class="empty">Không có yêu cầu mới.</div>') +
     '</div><div class="panel"><h3>Kiểm duyệt video</h3>' + videoRows(state.videos, true) + '</div>';
 }
+
+function authScreen() {
+  const signup = state.authMode === 'signup';
+  const title = signup ? 'Tạo tài khoản của bạn' : 'Chào mừng trở lại';
+  const description = signup
+    ? 'Đăng ký miễn phí. Tài khoản cần Admin duyệt trước khi xem và đăng video.'
+    : 'Đăng nhập để tiếp tục đến thư viện video của bạn.';
+  const configWarning = configured ? '' :
+    '<div class="notice error"><strong>Chưa kết nối Supabase.</strong><br>Giao diện đăng nhập đã có, nhưng cần cấu hình dự án trong <code>config.js</code> trước khi sử dụng tài khoản.</div>';
+  return '<main class="auth-screen">' +
+    '<section class="auth-showcase"><a class="brand auth-brand" href="./"><span class="brand-icon">L</span><span>LUMEN CINEMA<small>YOUR PRIVATE VIDEO WORLD</small></span></a>' +
+    '<div class="auth-showcase-copy"><div class="eyebrow">A PRIVATE WORLD OF CINEMA</div><h1>Every story<br>has a place here.</h1><p>Một không gian video riêng tư để khám phá, chia sẻ và lưu giữ những nội dung bạn có quyền đăng tải.</p>' +
+    '<div class="auth-feature"><span>01</span><div><strong>Personal library</strong><small>Thư viện video của riêng bạn</small></div></div>' +
+    '<div class="auth-feature"><span>02</span><div><strong>Creator Studio</strong><small>Đăng tải và quản lý video</small></div></div>' +
+    '<div class="auth-feature"><span>03</span><div><strong>Members-first access</strong><small>Admin duyệt tài khoản trước khi truy cập</small></div></div></div>' +
+    '<div class="auth-showcase-footer">© ' + new Date().getFullYear() + ' LUMEN CINEMA · PRIVATE BY DESIGN</div></section>' +
+    '<section class="auth-panel"><div class="auth-card"><div class="eyebrow">LUMEN ACCOUNT</div><h2>' + title + '</h2><p class="auth-subtitle">' + description + '</p>' +
+    configWarning + noticeHTML() +
+    '<form id="auth-form" class="form-grid">' +
+    (signup ? '<div class="field"><label for="auth-name">Tên hiển thị</label><input id="auth-name" name="display_name" required maxlength="60" autocomplete="name" placeholder="Tên của bạn"></div>' : '') +
+    '<div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>' +
+    '<div class="field"><label for="auth-password">Mật khẩu</label><input id="auth-password" name="password" type="password" minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" required placeholder="Ít nhất 8 ký tự"></div>' +
+    (!signup ? '<div class="auth-forgot"><span></span><button type="button" class="text-button" data-action="forgot-password">Quên mật khẩu?</button></div>' : '') +
+    '<button class="btn primary auth-submit" type="submit" ' + (configured ? '' : 'disabled') + '>' + (signup ? 'TẠO TÀI KHOẢN' : 'ĐĂNG NHẬP') + '</button></form>' +
+    '<div class="auth-divider"><span>HOẶC</span></div>' +
+    '<button class="btn google-button" type="button" data-action="google-auth" ' + (configured ? '' : 'disabled') + '><span class="google-g">G</span> Tiếp tục với Google</button>' +
+    '<p class="auth-switch">' + (signup ? 'Đã có tài khoản?' : 'Chưa có tài khoản?') + ' <button class="text-button" data-action="auth-mode" data-mode="' + (signup ? 'login' : 'signup') + '">' + (signup ? 'Đăng nhập' : 'Đăng ký ngay') + '</button></p>' +
+    '<p class="auth-legal">Bằng việc tiếp tục, bạn xác nhận chỉ tải lên hoặc chia sẻ video mà bạn có quyền sử dụng.</p>' +
+    '</div></section></main>';
+}
+
 function modalHTML() {
   if (state.modal === 'login' || state.modal === 'signup') {
     const signup = state.modal === 'signup';
@@ -153,6 +184,10 @@ function modalHTML() {
   return '';
 }
 function render() {
+  if (!state.user) {
+    root.innerHTML = authScreen();
+    return;
+  }
   let page = state.page === 'studio' ? studioPage() : (state.page === 'admin' ? adminPage() : homePage());
   root.innerHTML = '<div class="shell">' + header() + '<main>' + page + '</main><footer class="footer"><span>© ' + new Date().getFullYear() + ' LUMEN CINEMA</span><span>Private by design · Share content you have permission to distribute</span></footer></div>' + modalHTML();
 }
@@ -294,12 +329,12 @@ async function handleAuth(form) {
   const data = new FormData(form);
   const email = String(data.get('email') || '').trim();
   const password = String(data.get('password') || '');
-  if (state.modal === 'signup') {
+  if (state.authMode === 'signup') {
     const displayName = String(data.get('display_name') || '').trim();
-    const result = await supabase.auth.signUp({email, password, options:{data:{display_name:displayName}}});
+    const result = await supabase.auth.signUp({email, password, options:{data:{display_name:displayName}, emailRedirectTo:window.location.href.split('?')[0]}});
     if (result.error) throw result.error;
-    state.modal = null;
-    state.notice = 'Đăng ký đã được gửi. Tài khoản sẽ ở trạng thái chờ Admin duyệt. Nếu dự án yêu cầu xác nhận email, hãy kiểm tra hộp thư của bạn.';
+    state.authMode = 'login';
+    state.notice = 'Đăng ký đã được gửi. Tài khoản sẽ ở trạng thái chờ Admin duyệt. Nếu cần xác nhận email, hãy mở email và bấm liên kết xác nhận trước khi đăng nhập.';
     state.noticeType = 'success';
     if (result.data.user && result.data.session) {
       state.user = result.data.user;
@@ -308,7 +343,6 @@ async function handleAuth(form) {
   } else {
     const result = await supabase.auth.signInWithPassword({email, password});
     if (result.error) throw result.error;
-    state.modal = null;
     state.user = result.data.user;
     await loadAccount();
   }
@@ -338,8 +372,23 @@ root.addEventListener('click', async function (event) {
       render();
       return;
     }
-    if (action === 'auth-login') { state.modal = 'login'; render(); }
-    else if (action === 'auth-signup') { state.modal = 'signup'; render(); }
+    if (action === 'auth-login') { state.authMode = 'login'; state.modal = null; state.notice = ''; render(); }
+    else if (action === 'auth-signup') { state.authMode = 'signup'; state.modal = null; state.notice = ''; render(); }
+    else if (action === 'auth-mode') { state.authMode = target.getAttribute('data-mode') === 'signup' ? 'signup' : 'login'; state.notice = ''; render(); }
+    else if (action === 'google-auth') {
+      if (!configured) throw new Error('Cần kết nối Supabase trước khi đăng nhập bằng Google.');
+      const redirectTo = window.location.origin + window.location.pathname;
+      const oauth = await supabase.auth.signInWithOAuth({provider:'google', options:{redirectTo}});
+      if (oauth.error) throw oauth.error;
+    }
+    else if (action === 'forgot-password') {
+      const emailInput = document.getElementById('auth-email');
+      const email = emailInput ? emailInput.value.trim() : '';
+      if (!email) throw new Error('Hãy nhập email trước khi yêu cầu đặt lại mật khẩu.');
+      const reset = await supabase.auth.resetPasswordForEmail(email, {redirectTo:window.location.origin + window.location.pathname});
+      if (reset.error) throw reset.error;
+      setNotice('Nếu email này có tài khoản, hướng dẫn đặt lại mật khẩu sẽ được gửi đến hộp thư.', 'success');
+    }
     else if (action === 'close-modal' || action === 'close-player') { state.modal = null; state.playing = null; render(); }
     else if (action === 'overlay-close' && event.target === target) { state.modal = null; state.playing = null; render(); }
     else if (action === 'logout') { await supabase.auth.signOut(); state.user = null; state.profile = null; state.page = 'home'; await loadAccount(); }
@@ -380,7 +429,7 @@ root.addEventListener('submit', async function (event) {
     const submit = form.querySelector('button[type=submit]');
     submit.disabled = true;
     try { await handleAuth(form); }
-    catch (err) { setNotice(err.message || 'Không thể xử lý tài khoản.', 'error'); state.modal = 'login'; }
+    catch (err) { setNotice(err.message || 'Không thể xử lý tài khoản.', 'error'); }
     finally { if (submit.isConnected) submit.disabled = false; }
   }
   if (form.id === 'upload-form') {
