@@ -1,0 +1,149 @@
+# LUMEN CINEMA - Checklist cấu hình và kiểm thử (0 đồng)
+
+Tài liệu này ghi lại các bước cần làm bằng giao diện Supabase/GitHub. Không chứa mật khẩu, khóa bí mật hay dữ liệu riêng tư.
+
+## 1. Trạng thái đã kiểm tra
+
+Kiểm tra ngày 24/12/2026:
+
+- Website nằm tại: `https://anhkhoa367-lab.github.io/LumenStudio/lumen-cinema/`
+- Supabase project: `ndjdqanjqhvaptmvmjwv`, vùng `ap-northeast-2` (Seoul), trạng thái `ACTIVE_HEALTHY`.
+- Bảng `public.profiles` và `public.videos` đã tồn tại, RLS đang bật.
+- Bucket `cinema-videos` là PRIVATE, giới hạn hiện tại 52,428,800 bytes (50 MiB) mỗi tệp.
+- Lúc kiểm tra chưa có tài khoản, hồ sơ hay video nào trong cơ sở dữ liệu.
+- Trình duyệt dùng publishable key; tuyệt đối không đưa service_role key, database password hay Google Client Secret vào GitHub.
+- Email + mật khẩu đã có trong ứng dụng.
+- Google OAuth vẫn tắt vì chưa có Client ID/Client Secret.
+- Email OTP đã được chuẩn bị trong mã nguồn nhưng mặc định tắt bằng `emailOtpEnabled: false`.
+
+## 2. Những thứ KHÔNG cần làm
+
+- Không mua tên miền.
+- Không nâng cấp Supabase.
+- Không thêm thẻ thanh toán.
+- Không dán mật khẩu hoặc secret vào chat/GitHub.
+- Không bật Google OAuth khi chưa có thông tin OAuth hợp lệ.
+- Không mở đăng ký công khai cho người lạ. Chủ dự án còn nhỏ tuổi; phụ huynh/người giám hộ nên quản lý tài khoản Admin, việc thu thập email và việc mời thành viên.
+
+## 3. Kiểm tra URL Supabase
+
+Mở Supabase Dashboard → chọn dự án → **Authentication → URL Configuration**.
+
+Điền/kiểm tra:
+
+- **Site URL**:
+  `https://anhkhoa367-lab.github.io/LumenStudio/lumen-cinema/`
+- **Redirect URLs**: thêm đúng URL trên:
+  `https://anhkhoa367-lab.github.io/LumenStudio/lumen-cinema/`
+
+Bấm **Save changes** nếu có thay đổi. Không thêm wildcard rộng nếu chưa cần.
+
+## 4. Email + mật khẩu
+
+Trong **Authentication → Sign In / Providers → Email**:
+
+- Email provider: bật.
+- Email confirmation: giữ bật để xác minh địa chỉ email.
+- Không tắt xác minh email chỉ để làm cho đăng nhập dễ hơn.
+
+Supabase Free dùng SMTP mặc định có giới hạn gửi thư và chỉ phù hợp thử nghiệm, không phải máy chủ gửi thư cho cộng đồng rộng. Không thiết lập SMTP trả phí vì mục tiêu hiện tại là 0 đồng.
+
+## 5. Email OTP (mã 6 số)
+
+Mã giao diện đã được chuẩn bị trong `app.js`, nhưng đang bị khóa bằng cờ cấu hình:
+
+```js
+emailOtpEnabled: false
+```
+
+Chỉ bật thành `true` sau khi mẫu thư và việc gửi thư đã được kiểm tra.
+
+### 5A. Chuẩn bị mẫu email
+
+Supabase Dashboard → **Authentication → Emails → Templates**.
+
+Trong mẫu **Magic Link or OTP**, phải hiển thị biến mã:
+
+```html
+<h2>Mã đăng nhập LUMEN CINEMA</h2>
+<p>Mã xác minh của bạn là: <strong>{{ .Token }}</strong></p>
+<p>Mã chỉ dùng một lần. Không chia sẻ mã này với người khác.</p>
+```
+
+Lưu mẫu. Không để giao diện yêu cầu mã 6 số nếu mẫu thư chỉ gửi một liên kết.
+
+### 5B. Kiểm tra khả năng gửi thư miễn phí
+
+SMTP mặc định của Supabase có giới hạn thấp và chỉ gửi tới địa chỉ thuộc nhóm dự án/nhóm tổ chức được phép. Thử với email của người quản lý dự án đã được xác nhận là thành viên. Nếu không nhận thư, **dừng tại đây**; không mua SMTP, không nhập thẻ thanh toán. Khi chưa có SMTP phù hợp, tiếp tục dùng email + mật khẩu.
+
+### 5C. Bật giao diện OTP
+
+Sau khi mẫu thư đúng và email thử nghiệm nhận được mã:
+
+1. Mở GitHub → `LumenStudio/lumen-cinema/config.js`.
+2. Đổi `emailOtpEnabled: false` thành `emailOtpEnabled: true`.
+3. Commit thay đổi.
+4. Mở lại trang LUMEN CINEMA và thử mã OTP với một tài khoản đã đăng ký và xác nhận email.
+
+Luồng OTP trong ứng dụng dùng `shouldCreateUser: false`: nó chỉ đăng nhập tài khoản đã có, không tự tạo tài khoản mới. Nếu một email chưa đăng ký hoặc chưa xác nhận, dùng quy trình tạo tài khoản email/mật khẩu trước.
+
+## 6. Tạo tài khoản Admin đầu tiên
+
+Chỉ người lớn/giám hộ đang quản lý dự án thực hiện bước này.
+
+1. Dùng quy trình email + mật khẩu để tạo tài khoản quản trị.
+2. Xác minh email.
+3. Trong Supabase Dashboard → **Authentication → Users**, tìm đúng tài khoản vừa tạo.
+4. Mở **SQL Editor** và chạy câu lệnh bên dưới sau khi thay email mẫu bằng email của tài khoản quản trị. Không đưa email/mật khẩu vào mã nguồn.
+
+```sql
+update public.profiles
+set role = 'admin',
+    status = 'approved'
+where id = (
+  select id
+  from auth.users
+  where lower(email) = lower('EMAIL_QUAN_TRI_CUA_BAN')
+)
+returning id, role, status;
+```
+
+Kết quả cần trả về đúng 1 dòng có `role = admin` và `status = approved`. Nếu không có dòng nào, dừng lại và kiểm tra tài khoản/email; không chạy lặp nhiều lần bằng email phỏng đoán.
+
+## 7. Kiểm thử sau cấu hình
+
+- [ ] Trang đăng nhập tải được và không hiện lỗi kết nối Supabase.
+- [ ] Email + mật khẩu đăng nhập được với tài khoản đã xác nhận email.
+- [ ] Tài khoản thành viên mới ở trạng thái Pending.
+- [ ] Thành viên Pending không xem được thư viện và không tải video.
+- [ ] Admin có thể duyệt thành viên.
+- [ ] Chỉ thành viên đã duyệt mới được tải video.
+- [ ] Video mới nằm ở trạng thái chờ duyệt.
+- [ ] Bucket vẫn là PRIVATE.
+- [ ] URL phát video là signed URL, không phải URL public.
+- [ ] Tệp vượt quá 50 MiB bị từ chối theo giới hạn hiện tại.
+- [ ] OTP chỉ bật sau khi email thử nghiệm thực sự nhận được mã.
+
+## 8. Cảnh báo Supabase cần hiểu đúng
+
+Advisor đang cảnh báo 3 hàm `SECURITY DEFINER` có thể được gọi bởi role `authenticated`:
+
+- `public.is_admin()`
+- `public.admin_set_member_status(...)`
+- `public.admin_review_video(...)`
+
+Hai hàm Admin kiểm tra `public.is_admin()` trước khi thay đổi dữ liệu. Hàm `is_admin()` chỉ kiểm tra vai trò của tài khoản đang đăng nhập. Không xóa quyền thực thi một cách tùy tiện vì các policy RLS hiện tại cũng gọi hàm này; thay đổi thiếu kiểm thử có thể làm hỏng quyền truy cập. Cần rà soát lại riêng trước khi công khai hệ thống.
+
+## 9. Các bước còn phụ thuộc người quản lý
+
+- Xác nhận URL trong Supabase Dashboard.
+- Kiểm tra email SMTP miễn phí có gửi được không.
+- Tạo và duyệt tài khoản Admin đầu tiên.
+- Quyết định thời điểm cho phép thành viên khác đăng ký.
+- Kiểm tra website trực tiếp trên trình duyệt sau mỗi lần deploy.
+
+Tài liệu Supabase:
+- https://supabase.com/docs/guides/auth/passwords
+- https://supabase.com/docs/guides/auth/auth-email-templates
+- https://supabase.com/docs/guides/auth/auth-smtp
+- https://supabase.com/docs/guides/storage/uploads/file-limits
