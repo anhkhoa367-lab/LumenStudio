@@ -29,6 +29,25 @@ References:
 - https://supabase.com/kb/troubleshooting/upload-file-size-restrictions-Y4wQLT
 - https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github
 
+## Authentication methods
+
+The first screen is a dedicated sign-in / registration page. It supports:
+
+1. **Email + password** (recommended default): works with Supabase Auth's email provider. New accounts are created as Pending by the database trigger and cannot view the video library until Admin approval.
+2. **Google sign-in**: implemented with Supabase OAuth. It will work only after the Google provider is configured in your Supabase project.
+
+### Configure Google sign-in (optional)
+
+1. In Google Cloud, create an OAuth client ID with application type **Web application**.
+2. Add the website origin (for example `https://anhkhoa367-lab.github.io`) to **Authorized JavaScript origins**.
+3. In Supabase Dashboard, open **Authentication → Providers → Google** and enable Google. Paste the Google OAuth Client ID and Client Secret.
+4. Copy the callback URL shown on that Supabase provider settings page (usually `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`) into Google's **Authorized redirect URIs**.
+5. In Supabase **Authentication → URL Configuration**, allow the actual app URL as a redirect URL:
+   `https://anhkhoa367-lab.github.io/LumenStudio/lumen-cinema/`
+6. Save the provider settings and test Google sign-in.
+
+Do not paste a Google Client Secret into the website source code. It belongs only in the Supabase provider settings. Never expose a Supabase `service_role` key.
+
 ## Setup
 
 ### 1. Create a Supabase project
