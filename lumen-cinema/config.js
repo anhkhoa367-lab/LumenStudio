@@ -1,9 +1,9 @@
 // LUMEN CINEMA public client configuration.
-// Add your Supabase Project URL and publishable/anon key here.
-// NEVER place a service_role key, database password, or other secret in this file.
+// This file is served to browsers. Only use the Supabase publishable key here.
+// NEVER place a service_role/secret key, database password, or OAuth client secret here.
 window.LUMEN_CONFIG = {
-  supabaseUrl: "https://YOUR_PROJECT_REF.supabase.co",
-  supabaseAnonKey: "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY",
-  // Supabase recommends the direct storage hostname for large resumable uploads.
-  storageEndpoint: "https://YOUR_PROJECT_REF.storage.supabase.co/storage/v1/upload/resumable"
+  supabaseUrl: "https://ndjdqanjqhvaptmvmjwv.supabase.co",
+  supabaseAnonKey: "sb_publishable_VJiCNz-5_dHY68vG7nCxwA_YMT7TCBC",
+  // Direct Supabase Storage hostname used for resumable TUS uploads.
+  storageEndpoint: "https://ndjdqanjqhvaptmvmjwv.storage.supabase.co/storage/v1/upload/resumable"
 };
