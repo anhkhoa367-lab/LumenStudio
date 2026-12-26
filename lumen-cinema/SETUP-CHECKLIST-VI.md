@@ -123,10 +123,20 @@ Kết quả cần trả về đúng 1 dòng có `role = admin` và `status = app
 - [ ] Video mới nằm ở trạng thái chờ duyệt.
 - [ ] Bucket vẫn là PRIVATE.
 - [ ] URL phát video là signed URL, không phải URL public.
-- [ ] Tệp vượt quá 50 MiB bị từ chối theo giới hạn hiện tại.
+- [ ] Tệp vượt quá 50 MB bị chặn ngay trên giao diện; Storage cũng áp dụng giới hạn toàn cục của dự án.
 - [ ] OTP chỉ bật sau khi email thử nghiệm thực sự nhận được mã.
 
-## 8. Cảnh báo Supabase cần hiểu đúng
+## 8. Kết quả rà soát bảo mật
+
+Kiểm tra Supabase Security Issues ngày 26/12/2026 không ghi nhận cảnh báo mức Critical. Có 3 cảnh báo Warning về các hàm `SECURITY DEFINER` được role `authenticated` phép gọi:
+
+- `public.is_admin()`
+- `public.admin_set_member_status(...)`
+- `public.admin_review_video(...)`
+
+Đây là các hàm có chủ đích trong cấu trúc hiện tại: hai RPC quản trị kiểm tra `public.is_admin()` trước khi thay đổi trạng thái; hàm `is_admin()` chỉ kiểm tra vai trò của người đang đăng nhập và được RLS dùng trong policy. Không xóa quyền thực thi hoặc đổi sang `SECURITY INVOKER` một cách máy móc, vì có thể làm hỏng các policy hiện tại. Trước khi mở công khai, cần kiểm thử bằng tài khoản thành viên thường rằng gọi hai RPC quản trị bị từ chối, đồng thời kiểm tra thành viên chỉ đọc được hồ sơ của chính họ và video theo đúng trạng thái được phép.
+
+## 9. Cảnh báo Supabase cần hiểu đúng
 
 Advisor đang cảnh báo 3 hàm `SECURITY DEFINER` có thể được gọi bởi role `authenticated`:
 
