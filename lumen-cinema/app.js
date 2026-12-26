@@ -164,7 +164,7 @@ function chatPage() {
     return '<article class="chat-message ' + (mine ? 'mine' : '') + '"><div class="chat-message-meta"><strong>' + esc(m.sender_name || 'Thành viên') + '</strong><time>' + esc(stamp) + '</time></div><p>' + esc(m.content).replace(/\n/g, '<br>') + '</p></article>';
   }).join('');
   return '<div class="page-title"><div class="eyebrow">LUMEN COMMUNITY</div><h1>Phòng chat</h1><p>Trò chuyện cùng các thành viên LUMEN CINEMA. Hãy lịch sự và không chia sẻ thông tin riêng tư.</p></div>' +
-    '<section class="panel chat-panel"><div class="chat-toolbar"><div><strong>Phòng chung</strong><span class="chat-live"><i></i> Tin nhắn trực tiếp</span></div><span class="help">Tối đa 1.000 ký tự mỗi tin</span></div>' +
+    '<section class="panel chat-panel"><div class="chat-toolbar"><div><strong>Phòng chung</strong><span class="chat-live"><i></i> Tin nhắn trực tiếp</span></div><span class="help">Tối đa 1.000 ký tự · 10 tin/phút</span></div>' +
     '<div class="chat-messages" id="chat-messages">' + (messages || '<div class="empty chat-empty">Chưa có tin nhắn. Hãy mở màn trò chuyện đầu tiên!</div>') + '</div>' +
     '<form id="chat-form" class="chat-compose"><textarea id="chat-content" name="content" maxlength="1000" rows="2" placeholder="Viết tin nhắn..." required></textarea><button class="btn primary" type="submit" ' + (state.chatSending ? 'disabled' : '') + '>Gửi ↗</button></form></section>';
 }
@@ -671,7 +671,7 @@ root.addEventListener('submit', async function (event) {
     try { await sendChatMessage(form); }
     catch (err) { state.chatSending = false; setNotice(err.message || 'Không thể gửi tin nhắn.', 'error'); }
   }
-  if(form.id==='friend-search-form'){event.preventDefault();try{const term=String(new FormData(form).get('term')||'').trim();state.friendSearch=term;if(term.length<2)throw Error('Nhập ít nhất 2 ký tự.');const r=await supabase.rpc('lumen_search_members',{search_text:term});if(r.error)throw r.error;const known=new Set(state.friends.filter(x=>x.relation==='friend').map(x=>x.member_id));state.friendSearchResults=(r.data||[]).filter(x=>!known.has(x.user_id));render();}catch(err){setNotice(err.message||'Không thể tìm thành viên.','error');}}
+  if(form.id==='friend-search-form'){event.preventDefault();try{const term=String(new FormData(form).get('term')||'').trim();state.friendSearch=term;if(term.length<2)throw Error('Nhập ít nhất 2 ký tự.');const r=await supabase.rpc('lumen_search_members',{search_text:term});if(r.error)throw r.error;const known=new Set(state.friends.map(x=>x.member_id));state.friendSearchResults=(r.data||[]).filter(x=>!known.has(x.user_id));render();}catch(err){setNotice(err.message||'Không thể tìm thành viên.','error');}}
   if(form.id==='dm-form'){event.preventDefault();try{await sendDirectMessage(form);}catch(err){state.chatSending=false;setNotice(err.message||'Không thể gửi tin nhắn.','error');}}
   if (form.id === 'invite-form') {
     event.preventDefault();
