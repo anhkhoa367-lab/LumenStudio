@@ -50,3 +50,8 @@
   .chat-compose { padding:12px; gap:8px; }
   .chat-compose .btn { padding:12px 14px; }
 }
+
+
+/* LUMEN friends and private messages */
+#friend-search-form input { flex:1; min-width:180px; border:1px solid var(--line,rgba(255,255,255,.14)); border-radius:12px; padding:12px 14px; color:inherit; background:rgba(255,255,255,.04); font:inherit; }
+#friend-search-form input:focus { outline:2px solid rgba(89,205,255,.35); border-color:rgba(89,205,255,.5); }
