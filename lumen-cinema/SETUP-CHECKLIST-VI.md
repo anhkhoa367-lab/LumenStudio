@@ -123,6 +123,7 @@ Cơ chế đã được triển khai trong Supabase và giao diện Admin:
 4. Người được mời mở link, đăng ký bằng đúng email đó, xác minh email theo luồng Supabase rồi đăng nhập bằng email + mật khẩu.
 5. Sau khi phiên đăng nhập đã xác thực trở lại ứng dụng, hệ thống đổi trạng thái hồ sơ sang **approved** và đánh dấu link đã sử dụng.
 6. Link không có hạn sử dụng, nhưng chỉ đổi quyền cho một tài khoản có email khớp. Cùng tài khoản có thể tải lại trang sau khi đổi hướng; tài khoản khác không thể dùng lại link.
+7. Nếu cần thay link đã thất lạc, Admin tạo link mới cho cùng email; link cũ chưa dùng sẽ tự bị thu hồi.
 
 Người tự tìm thấy website vẫn có thể tạo tài khoản Pending nếu form đăng ký mở, nhưng **không thể xem thư viện video**. Quyền xem còn được bảo vệ bởi RLS và bucket Storage PRIVATE; link mời không phải URL video và không làm video thành công khai.
 
