@@ -220,7 +220,7 @@ function authScreen() {
       : 'Bạn có thể tạo tài khoản bằng email và mật khẩu. Không có link mời thì tài khoản sẽ chờ duyệt và không xem được video.')
     : 'Đăng nhập để tiếp tục đến thư viện video của bạn.';
   const inviteNotice = state.inviteToken
-    ? '<div class="notice success"><strong>Liên kết mời riêng đã được mở.</strong><br>Liên kết này chỉ dành cho email được mời, chỉ dùng một lần và có thời hạn.</div>'
+    ? '<div class="notice success"><strong>Liên kết mời riêng đã được mở.</strong><br>Liên kết này chỉ dành cho email được mời, không hết hạn và chỉ dùng một lần.</div>'
     : '<div class="notice"><strong>Thư viện riêng tư.</strong><br>Chỉ tài khoản đã được mời hoặc được Admin duyệt mới xem được video.</div>';
   const configWarning = configured ? '' :
     '<div class="notice error"><strong>Chưa kết nối Supabase.</strong><br>Giao diện đăng nhập đã có, nhưng cần cấu hình dự án trong <code>config.js</code> trước khi sử dụng tài khoản.</div>';
