@@ -12,7 +12,8 @@ Kiểm tra ngày 24/12/2026:
 - Bucket `cinema-videos` là PRIVATE, giới hạn hiện tại 52,428,800 bytes (50 MiB) mỗi tệp.
 - Lúc kiểm tra chưa có tài khoản, hồ sơ hay video nào trong cơ sở dữ liệu.
 - Trình duyệt dùng publishable key; tuyệt đối không đưa service_role key, database password hay Google Client Secret vào GitHub.
-- Email + mật khẩu đã có trong ứng dụng.
+- Email + mật khẩu đã có trong ứng dụng, gồm xác nhận mật khẩu khi đăng ký.
+- Link mời riêng: không hết hạn, gắn với email cụ thể, chỉ dùng một lần; người không có link không được cấp quyền xem video.
 - Google OAuth vẫn tắt vì chưa có Client ID/Client Secret.
 - Email OTP đã được chuẩn bị trong mã nguồn nhưng mặc định tắt bằng `emailOtpEnabled: false`.
 
@@ -112,12 +113,28 @@ returning id, role, status;
 
 Kết quả cần trả về đúng 1 dòng có `role = admin` và `status = approved`. Nếu không có dòng nào, dừng lại và kiểm tra tài khoản/email; không chạy lặp nhiều lần bằng email phỏng đoán.
 
-## 7. Kiểm thử sau cấu hình
+## 7. Link mời riêng để xem video
+
+Cơ chế đã được triển khai trong Supabase và giao diện Admin:
+
+1. Admin đăng nhập LUMEN CINEMA, mở **Admin Dashboard**.
+2. Trong mục **Mời thành viên bằng liên kết riêng**, nhập đúng email của người được mời và chọn **Tạo link mời**.
+3. Sao chép link và gửi riêng cho đúng người. Không đăng công khai hoặc dùng chung link cho nhiều email.
+4. Người được mời mở link, đăng ký bằng đúng email đó, xác minh email theo luồng Supabase rồi đăng nhập bằng email + mật khẩu.
+5. Sau khi phiên đăng nhập đã xác thực trở lại ứng dụng, hệ thống đổi trạng thái hồ sơ sang **approved** và đánh dấu link đã sử dụng.
+6. Link không có hạn sử dụng, nhưng chỉ đổi quyền cho một tài khoản có email khớp. Cùng tài khoản có thể tải lại trang sau khi đổi hướng; tài khoản khác không thể dùng lại link.
+
+Người tự tìm thấy website vẫn có thể tạo tài khoản Pending nếu form đăng ký mở, nhưng **không thể xem thư viện video**. Quyền xem còn được bảo vệ bởi RLS và bucket Storage PRIVATE; link mời không phải URL video và không làm video thành công khai.
+
+## 8. Kiểm thử sau cấu hình
 
 - [ ] Trang đăng nhập tải được và không hiện lỗi kết nối Supabase.
 - [ ] Email + mật khẩu đăng nhập được với tài khoản đã xác nhận email.
-- [ ] Tài khoản thành viên mới ở trạng thái Pending.
-- [ ] Thành viên Pending không xem được thư viện và không tải video.
+- [ ] Tài khoản thành viên không có link mời ở trạng thái Pending.
+- [ ] Tài khoản Pending không xem được thư viện và không tải video.
+- [ ] Link mời dùng đúng email có thể kích hoạt tài khoản.
+- [ ] Link mời dùng email khác bị từ chối.
+- [ ] Link đã dùng không thể kích hoạt tài khoản thứ hai.
 - [ ] Admin có thể duyệt thành viên.
 - [ ] Chỉ thành viên đã duyệt mới được tải video.
 - [ ] Video mới nằm ở trạng thái chờ duyệt.
@@ -126,7 +143,7 @@ Kết quả cần trả về đúng 1 dòng có `role = admin` và `status = app
 - [ ] Tệp vượt quá 50 MB bị chặn ngay trên giao diện; Storage cũng áp dụng giới hạn toàn cục của dự án.
 - [ ] OTP chỉ bật sau khi email thử nghiệm thực sự nhận được mã.
 
-## 8. Kết quả rà soát bảo mật
+## 9. Kết quả rà soát bảo mật
 
 Kiểm tra Supabase Security Issues ngày 26/12/2026 không ghi nhận cảnh báo mức Critical. Có 3 cảnh báo Warning về các hàm `SECURITY DEFINER` được role `authenticated` phép gọi:
 
@@ -136,7 +153,7 @@ Kiểm tra Supabase Security Issues ngày 26/12/2026 không ghi nhận cảnh b�
 
 Đây là các hàm có chủ đích trong cấu trúc hiện tại: hai RPC quản trị kiểm tra `public.is_admin()` trước khi thay đổi trạng thái; hàm `is_admin()` chỉ kiểm tra vai trò của người đang đăng nhập và được RLS dùng trong policy. Không xóa quyền thực thi hoặc đổi sang `SECURITY INVOKER` một cách máy móc, vì có thể làm hỏng các policy hiện tại. Trước khi mở công khai, cần kiểm thử bằng tài khoản thành viên thường rằng gọi hai RPC quản trị bị từ chối, đồng thời kiểm tra thành viên chỉ đọc được hồ sơ của chính họ và video theo đúng trạng thái được phép.
 
-## 9. Cảnh báo Supabase cần hiểu đúng
+## 10. Cảnh báo Supabase cần hiểu đúng
 
 Advisor đang cảnh báo 3 hàm `SECURITY DEFINER` có thể được gọi bởi role `authenticated`:
 
@@ -146,7 +163,7 @@ Advisor đang cảnh báo 3 hàm `SECURITY DEFINER` có thể được gọi b�
 
 Hai hàm Admin kiểm tra `public.is_admin()` trước khi thay đổi dữ liệu. Hàm `is_admin()` chỉ kiểm tra vai trò của tài khoản đang đăng nhập. Không xóa quyền thực thi một cách tùy tiện vì các policy RLS hiện tại cũng gọi hàm này; thay đổi thiếu kiểm thử có thể làm hỏng quyền truy cập. Cần rà soát lại riêng trước khi công khai hệ thống.
 
-## 9. Các bước còn phụ thuộc người quản lý
+## 11. Các bước còn phụ thuộc người quản lý
 
 - Xác nhận URL trong Supabase Dashboard.
 - Kiểm tra email SMTP miễn phí có gửi được không.
