@@ -133,3 +133,15 @@ The browser can still access video bytes while playing them. Hiding the download
 ## Community chat
 
 LUMEN CINEMA includes one shared real-time chat room. Only signed-in members with an approved profile can read or send messages. Pending, rejected, banned, and anonymous users cannot access chat. Messages are limited to 1,000 characters; sender names are assigned by a database trigger rather than trusted from the browser. Realtime updates use Supabase Realtime Postgres Changes.
+
+## LUMEN CHAT: community + friends
+
+- Approved members can search other approved members by display name. Search never returns email addresses.
+- Friend requests must be accepted before a private conversation can start.
+- Members can accept or reject incoming requests, and remove an existing friend.
+- One-to-one private text messages are delivered in real time through Supabase Realtime.
+- Both the shared room and private messages are limited to 1,000 characters per message.
+- Server-side limits: up to 10 messages per member per minute in each chat channel; up to 20 pending friend requests and 30 outgoing requests per 24 hours.
+- Private messages are readable only by the two participants while they remain friends. Removing a friendship disables access to that conversation.
+- Only approved members can search, send requests, or chat. The database assigns sender names and checks friendship status; client-side checks are not the security boundary.
+- Current intentionally limited MVP: text-only. No image/file sharing, voice/video calls, group DMs, message editing, reactions, or read receipts yet.
