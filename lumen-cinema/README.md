@@ -38,6 +38,15 @@ The first screen is a dedicated sign-in / registration page. It supports:
 2. **Email OTP**: prepared in code but disabled by default (emailOtpEnabled: false). Do not enable until email delivery is configured and tested.
 3. **Google sign-in**: implemented but disabled by default (googleEnabled: false) until a project owner/guardian configures the provider.
 
+### Private invite-only video access
+
+- People who register without an invitation remain **Pending** and cannot view the video library or upload videos.
+- Admin creates a link from **Admin Dashboard → Mời thành viên bằng liên kết riêng**, entering the exact email address for the intended recipient.
+- Each link is a long random token, is tied to one email, does not expire, and can be redeemed by one account only. The database stores the token hash, not the raw token.
+- Creating a replacement link for the same email automatically revokes any earlier unused link.
+- The recipient opens the invite link, registers with that same email and a password, confirms the email once through Supabase, and signs in with email + password. The app redeems the invitation after the authenticated session returns.
+- Do not publish invite links. Send each one privately to its intended recipient. A link is not a video URL; video access is also guarded by database RLS and a private Storage bucket.
+
 ### Configure Google sign-in (optional)
 
 1. In Google Cloud, create an OAuth client ID with application type **Web application**.
