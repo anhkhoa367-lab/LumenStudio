@@ -58,11 +58,11 @@ emailOtpEnabled: false
 
 Chỉ bật thành `true` sau khi mẫu thư và việc gửi thư đã được kiểm tra.
 
-### 5A. Chuẩn bị mẫu email
+### 5A. Chuẩn bị mẫu email OTP
 
-Supabase Dashboard → **Authentication → Emails → Templates**.
+Supabase Dashboard → **Authentication → Emails → Templates** → **Magic Link or OTP**.
 
-Trong mẫu **Magic Link or OTP**, phải hiển thị biến mã:
+Thay nội dung mẫu bằng HTML ngắn sau, rồi bấm Save:
 
 ```html
 <h2>Mã đăng nhập LUMEN CINEMA</h2>
@@ -70,11 +70,11 @@ Trong mẫu **Magic Link or OTP**, phải hiển thị biến mã:
 <p>Mã chỉ dùng một lần. Không chia sẻ mã này với người khác.</p>
 ```
 
-Lưu mẫu. Không để giao diện yêu cầu mã 6 số nếu mẫu thư chỉ gửi một liên kết.
+Lưu ý: luồng OTP trong ứng dụng đặt `shouldCreateUser: false`, nên chỉ yêu cầu mã cho tài khoản đã tồn tại. Vì vậy, để thử luồng đăng nhập này, tài khoản phải được tạo trước và email đã xác nhận. Mẫu **Confirm sign up** không quyết định mã OTP đăng nhập cho tài khoản đã xác nhận; không cần sửa mẫu đó cho bước thử này. Nếu sau này muốn dùng OTP để xác nhận tài khoản mới, cần cấu hình riêng mẫu Confirm sign up.
 
 ### 5B. Kiểm tra khả năng gửi thư miễn phí
 
-SMTP mặc định của Supabase có giới hạn thấp và chỉ gửi tới địa chỉ thuộc nhóm dự án/nhóm tổ chức được phép. Thử với email của người quản lý dự án đã được xác nhận là thành viên. Nếu không nhận thư, **dừng tại đây**; không mua SMTP, không nhập thẻ thanh toán. Khi chưa có SMTP phù hợp, tiếp tục dùng email + mật khẩu.
+Theo tài liệu Supabase hiện tại, SMTP mặc định chỉ gửi tới địa chỉ email thuộc nhóm (team) của tổ chức chứa dự án; giới hạn gửi có thể thay đổi và dịch vụ không có cam kết gửi thư. Thử bằng địa chỉ email đã được người quản lý dự án xác nhận là thành viên của team. Nếu hiện lỗi **Email address not authorized** hoặc không nhận thư, dừng tại đây; không mua SMTP, không nhập thẻ thanh toán. Khi chưa có SMTP phù hợp, tiếp tục dùng email + mật khẩu.
 
 ### 5C. Bật giao diện OTP
 
