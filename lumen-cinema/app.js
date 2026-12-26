@@ -3,7 +3,7 @@ import * as tus from 'https://esm.sh/tus-js-client@4';
 
 const cfg = window.LUMEN_CONFIG || {};
 const BUCKET = 'cinema-videos';
-const MAX_UPLOAD_BYTES = 50 * 1000 * 1000 * 1000;
+const MAX_UPLOAD_BYTES = 50 * 1000 * 1000;
 const configured = Boolean(
   cfg.supabaseUrl && cfg.supabaseAnonKey &&
   !String(cfg.supabaseUrl).includes('YOUR_PROJECT_REF') &&
@@ -102,7 +102,7 @@ function homePage() {
 }
 function uploadForm() {
   return '<div class="panel"><h3>Đăng video mới</h3><form id="upload-form" class="form-grid">' +
-    '<div class="field"><label for="video-file">Video MP4</label><input id="video-file" name="video" type="file" accept="video/mp4,.mp4" required><span class="help">Hỗ trợ video lớn hơn 1 GB. Giới hạn ứng dụng ban đầu là 50 GB khi dự án lưu trữ đã bật gói và giới hạn phù hợp. Tải lên theo TUS từng phần, có thể tiếp tục khi mất kết nối.</span></div>' +
+    '<div class="field"><label for="video-file">Video MP4</label><input id="video-file" name="video" type="file" accept="video/mp4,.mp4" required><span class="help">Hỗ trợ video MP4 tối đa 50 MB theo giới hạn dự án hiện tại. Tải lên theo TUS từng phần, có thể tiếp tục khi mất kết nối.</span></div>' +
     '<div class="field"><label for="video-title">Tiêu đề</label><input id="video-title" name="title" maxlength="120" placeholder="Tên video" required></div>' +
     '<div class="field"><label for="video-description">Mô tả</label><textarea id="video-description" name="description" maxlength="2000" placeholder="Giới thiệu nội dung video…"></textarea></div>' +
     '<div class="field"><label for="video-category">Danh mục</label><select id="video-category" name="category"><option>Giải trí</option><option>Học tập</option><option>Trò chơi</option><option>Hướng dẫn</option><option>Khác</option></select></div>' +
@@ -143,7 +143,7 @@ function authScreen() {
   const signup = state.authMode === 'signup';
   const title = signup ? 'Tạo tài khoản của bạn' : 'Chào mừng trở lại';
   const description = signup
-    ? 'Đăng ký miễn phí. Tài khoản cần Admin duyệt trước khi xem và đăng video.'
+    ? 'Tạo tài khoản bằng email và mật khẩu. Xác nhận email trước lần đăng nhập đầu tiên; Admin sẽ duyệt tài khoản trước khi bạn xem hoặc đăng video.'
     : 'Đăng nhập để tiếp tục đến thư viện video của bạn.';
   const configWarning = configured ? '' :
     '<div class="notice error"><strong>Chưa kết nối Supabase.</strong><br>Giao diện đăng nhập đã có, nhưng cần cấu hình dự án trong <code>config.js</code> trước khi sử dụng tài khoản.</div>';
@@ -160,6 +160,7 @@ function authScreen() {
     (signup ? '<div class="field"><label for="auth-name">Tên hiển thị</label><input id="auth-name" name="display_name" required maxlength="60" autocomplete="name" placeholder="Tên của bạn"></div>' : '') +
     '<div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>' +
     '<div class="field"><label for="auth-password">Mật khẩu</label><input id="auth-password" name="password" type="password" minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" required placeholder="Ít nhất 8 ký tự"></div>' +
+    (signup ? '<div class="field"><label for="auth-password-confirm">Xác nhận mật khẩu</label><input id="auth-password-confirm" name="password_confirm" type="password" minlength="8" autocomplete="new-password" required placeholder="Nhập lại mật khẩu"></div>' : '') +
     (!signup ? '<div class="auth-forgot"><span></span><button type="button" class="text-button" data-action="forgot-password">Quên mật khẩu?</button></div>' : '') +
     '<button class="btn primary auth-submit" type="submit" ' + (configured ? '' : 'disabled') + '>' + (signup ? 'TẠO TÀI KHOẢN' : 'ĐĂNG NHẬP') + '</button></form>' +
     (!signup && cfg.emailOtpEnabled === true
@@ -254,7 +255,7 @@ async function startUpload(form) {
   const title = String(data.get('title') || '').trim();
   if (!(file instanceof File) || !file.size) { setNotice('Hãy chọn một file video MP4.', 'error'); return; }
   if (!/\.mp4$/i.test(file.name) || (file.type && file.type !== 'video/mp4')) { setNotice('Hiện tại LUMEN CINEMA chỉ nhận video MP4.', 'error'); return; }
-  if (file.size > MAX_UPLOAD_BYTES) { setNotice('File vượt quá giới hạn ứng dụng 50 GB.', 'error'); return; }
+  if (file.size > MAX_UPLOAD_BYTES) { setNotice('File vượt quá giới hạn hiện tại 50 MB của LUMEN CINEMA.', 'error'); return; }
   if (!title) { setNotice('Hãy nhập tiêu đề video.', 'error'); return; }
   const sessionResult = await supabase.auth.getSession();
   const session = sessionResult.data.session;
@@ -339,11 +340,14 @@ async function handleAuth(form) {
   const email = String(data.get('email') || '').trim();
   const password = String(data.get('password') || '');
   if (state.authMode === 'signup') {
+    const passwordConfirm = String(data.get('password_confirm') || '');
+    if (password.length < 8) throw new Error('Mật khẩu cần có ít nhất 8 ký tự.');
+    if (password !== passwordConfirm) throw new Error('Mật khẩu xác nhận không khớp. Hãy kiểm tra lại.');
     const displayName = String(data.get('display_name') || '').trim();
     const result = await supabase.auth.signUp({email, password, options:{data:{display_name:displayName}, emailRedirectTo:window.location.href.split('?')[0]}});
     if (result.error) throw result.error;
     state.authMode = 'login';
-    state.notice = 'Đăng ký đã được gửi. Tài khoản sẽ ở trạng thái chờ Admin duyệt. Nếu cần xác nhận email, hãy mở email và bấm liên kết xác nhận trước khi đăng nhập.';
+    state.notice = 'Đăng ký thành công. Hãy mở email và bấm liên kết xác nhận trước lần đăng nhập đầu tiên. Sau đó đăng nhập bằng email và mật khẩu. Tài khoản vẫn cần Admin duyệt trước khi xem và đăng video.';
     state.noticeType = 'success';
     if (result.data.user && result.data.session) {
       state.user = result.data.user;
