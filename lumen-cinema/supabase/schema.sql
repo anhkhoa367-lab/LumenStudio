@@ -465,12 +465,16 @@ alter table public.direct_messages enable row level security;
 revoke all on public.friend_requests, public.friendships, public.direct_messages from anon, authenticated;
 grant select on public.friend_requests, public.friendships, public.direct_messages to authenticated;
 grant insert (sender_id,recipient_id,content) on public.direct_messages to authenticated;
+drop policy if exists "Users read their own friend requests" on public.friend_requests;
 create policy "Users read their own friend requests" on public.friend_requests for select to authenticated using(requester_id=(select auth.uid()) or addressee_id=(select auth.uid()));
+drop policy if exists "Users read their friendships" on public.friendships;
 create policy "Users read their friendships" on public.friendships for select to authenticated using(user_low=(select auth.uid()) or user_high=(select auth.uid()));
+drop policy if exists "Friends read direct messages" on public.direct_messages;
 create policy "Friends read direct messages" on public.direct_messages for select to authenticated using(
  (sender_id=(select auth.uid()) or recipient_id=(select auth.uid()))
  and exists(select 1 from public.friendships f where f.user_low=least(direct_messages.sender_id,direct_messages.recipient_id) and f.user_high=greatest(direct_messages.sender_id,direct_messages.recipient_id))
 );
+drop policy if exists "Friends send direct messages" on public.direct_messages;
 create policy "Friends send direct messages" on public.direct_messages for insert to authenticated with check(
  sender_id=(select auth.uid()) and char_length(trim(content)) between 1 and 1000
  and exists(select 1 from public.profiles p where p.id=sender_id and p.status='approved')
@@ -545,6 +549,7 @@ begin
  if (select count(*) from public.direct_messages m where m.sender_id=actor and m.created_at>now()-interval '1 minute')>=10 then raise exception 'Message limit reached. Please wait a moment.'; end if;
  new.sender_name:=nm; return new;
 end; $$;
+drop trigger if exists lumen_set_dm_sender_before_insert on public.direct_messages;
 create trigger lumen_set_dm_sender_before_insert before insert on public.direct_messages for each row execute function public.lumen_set_dm_sender();
 create or replace function public.lumen_limit_group_chat()
 returns trigger language plpgsql security definer set search_path='' as $$
@@ -552,6 +557,7 @@ begin
  if (select count(*) from public.chat_messages m where m.user_id=new.user_id and m.created_at>now()-interval '1 minute')>=10 then raise exception 'Bạn gửi quá nhanh. Hãy chờ một chút rồi thử lại.'; end if;
  return new;
 end; $$;
+drop trigger if exists lumen_limit_group_chat_before_insert on public.chat_messages;
 create trigger lumen_limit_group_chat_before_insert before insert on public.chat_messages for each row execute function public.lumen_limit_group_chat();
 revoke all on function public.lumen_search_members(text),public.lumen_send_friend_request(uuid),public.lumen_respond_friend_request(uuid,text),public.lumen_remove_friend(uuid),public.lumen_friend_overview() from public,anon;
 revoke all on function public.lumen_set_dm_sender(),public.lumen_limit_group_chat() from public,anon,authenticated;
