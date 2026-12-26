@@ -41,6 +41,7 @@ create table if not exists public.member_invites (
   created_at timestamptz not null default now(),
   redeemed_at timestamptz,
   redeemed_by uuid references auth.users(id) on delete set null,
+  revoked_at timestamptz,
   constraint member_invites_email_nonempty check (length(trim(email)) > 3),
   constraint member_invites_redemption_consistent check (
     (redeemed_at is null and redeemed_by is null)
@@ -211,6 +212,13 @@ begin
     raise exception 'A valid email address is required';
   end if;
 
+  -- Creating a replacement revokes older unused invites for the same email.
+  update public.member_invites
+     set revoked_at = now()
+   where lower(email) = normalized_email
+     and redeemed_at is null
+     and revoked_at is null;
+
   raw_token := encode(extensions.gen_random_bytes(32), 'hex');
 
   insert into public.member_invites (email, token_hash, created_by)
@@ -258,10 +266,11 @@ begin
     from public.member_invites
    where token_hash = encode(extensions.digest(lower(invite_token), 'sha256'), 'hex')
      and lower(email) = account_email
+     and revoked_at is null
    for update;
 
   if invite_id is null then
-    raise exception 'Invitation is invalid or does not match this account email';
+    raise exception 'Invitation is invalid, revoked, or does not match this account email';
   end if;
 
   if invite_redeemed_at is not null then
