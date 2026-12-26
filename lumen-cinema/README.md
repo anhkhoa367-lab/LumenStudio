@@ -7,7 +7,8 @@ A private, member-moderated MP4 community. This folder is independent of the exi
 - Registration is open, but new accounts start as **Pending**.
 - Only Admin-approved accounts can view published videos or upload videos.
 - Member uploads are private and start as **Pending** until Admin review.
-- Admin can approve/reject members and videos and control the download button per video.
+- Admin can approve/reject members and videos, control the download button per video, and issue private one-time invitations bound to a specific email.
+- Invite links do not expire, but each link can activate only one account and only when the account email matches the invited email. The token is stored as a hash in the database.
 - Private Storage bucket with signed playback URLs.
 - Resumable TUS uploads with progress and retry support.
 - The current app upload cap is **50 MB per file**, aligned with the Supabase Free project's global Storage limit; the private bucket itself is configured at 50 MiB.
@@ -117,5 +118,5 @@ The browser can still access video bytes while playing them. Hiding the download
 
 - No custom thumbnails yet; the player and cards use generated visual placeholders.
 - Admin moderation and account approval work only after Supabase is configured and the first Admin is bootstrapped.
-- No email invitation flow, analytics, transcoding, subtitles, playlists or CDN domain setup yet.
+- No analytics, transcoding, subtitles, playlists or CDN domain setup yet.
 - GitHub Pages hosts the frontend only. Supabase provides authentication, database and video storage.
