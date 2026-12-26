@@ -1,0 +1,51 @@
+name: Validate LUMEN CINEMA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lumen-cinema/**"
+      - ".github/workflows/lumen-cinema-check.yml"
+  pull_request:
+    paths:
+      - "lumen-cinema/**"
+      - ".github/workflows/lumen-cinema-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Static site and JavaScript checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: |
+          node --input-type=module --check < lumen-cinema/app.js
+          node --check lumen-cinema/config.js
+      - name: Check required site files
+        run: |
+          test -s lumen-cinema/index.html
+          test -s lumen-cinema/styles.css
+          test -s lumen-cinema/app.js
+          test -s lumen-cinema/config.js
+          test -s lumen-cinema/supabase/schema.sql
+          grep -q 'href="./styles.css"' lumen-cinema/index.html
+          grep -q 'src="./config.js"' lumen-cinema/index.html
+          grep -q 'src="./app.js"' lumen-cinema/index.html
+          grep -q 'supabaseUrl:' lumen-cinema/config.js
+          grep -q 'supabaseAnonKey:' lumen-cinema/config.js
+      - name: Block server secrets in public frontend
+        run: |
+          if grep -R -nE 'service_role|sb_secret_' lumen-cinema --include='*.js' --include='*.html'; then
+            echo "A server-side secret pattern was found in public frontend files."
+            exit 1
+          fi
+          echo "No Supabase server-side secret pattern found."
