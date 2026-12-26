@@ -140,10 +140,9 @@ function adminPage() {
   const pendingMembers = state.profiles.filter(p => p.status === 'pending');
   const pendingVideos = state.videos.filter(v => v.status === 'pending');
   const invitePanel = '<div class="panel"><h3>Mời thành viên bằng liên kết riêng</h3>' +
-    '<p class="help">Mỗi liên kết gắn với đúng email người được mời, chỉ dùng một lần và hết hạn sau thời gian đã chọn. Người không có lời mời vẫn có thể tạo tài khoản Pending nhưng không xem được thư viện.</p>' +
+    '<p class="help">Mỗi liên kết gắn với đúng email người được mời, không tự hết hạn và chỉ dùng một lần. Người không có lời mời vẫn có thể tạo tài khoản Pending nhưng không xem được thư viện.</p>' +
     '<form id="invite-form" class="form-grid">' +
     '<div class="field"><label for="invite-email">Email người được mời</label><input id="invite-email" name="email" type="email" required autocomplete="off" placeholder="thanhvien@example.com"></div>' +
-    '<div class="field"><label for="invite-hours">Thời hạn liên kết</label><select id="invite-hours" name="valid_hours"><option value="24">24 giờ</option><option value="72" selected>3 ngày</option><option value="168">7 ngày</option></select></div>' +
     '<button class="btn primary" type="submit">TẠO LINK MỜI</button></form>' +
     (state.inviteLink ? '<div class="notice success"><strong>Link mời dành cho ' + esc(state.inviteEmail) + '</strong><p class="help">Sao chép và gửi riêng cho đúng người. Link không được đăng công khai.</p><input id="invite-link-output" class="search" value="' + esc(state.inviteLink) + '" readonly><div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn teal small" type="button" data-action="copy-invite">Sao chép link</button></div></div>' : '') +
     '</div>';
@@ -438,11 +437,9 @@ async function createMemberInvite(form) {
   if (!isAdmin()) throw new Error('Chỉ Admin mới có thể tạo link mời.');
   const data = new FormData(form);
   const email = String(data.get('email') || '').trim().toLowerCase();
-  const validHours = Number(data.get('valid_hours') || 72);
   if (!email) throw new Error('Hãy nhập email người được mời.');
   const result = await supabase.rpc('create_member_invite', {
-    target_email:email,
-    valid_hours:validHours
+    target_email:email
   });
   if (result.error) throw result.error;
   const token = String(result.data || '');
@@ -452,7 +449,7 @@ async function createMemberInvite(form) {
   link.searchParams.set('email', email);
   state.inviteLink = link.toString();
   state.inviteEmail = email;
-  state.notice = 'Đã tạo link mời dùng một lần, gắn với đúng email và có hạn sử dụng ' + validHours + ' giờ.';
+  state.notice = 'Đã tạo link mời không hết hạn, chỉ dùng một lần và gắn với đúng email.';
   state.noticeType = 'success';
   render();
 }
