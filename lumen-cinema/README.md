@@ -129,3 +129,7 @@ The browser can still access video bytes while playing them. Hiding the download
 - Admin moderation and account approval work only after Supabase is configured and the first Admin is bootstrapped.
 - No analytics, transcoding, subtitles, playlists or CDN domain setup yet.
 - GitHub Pages hosts the frontend only. Supabase provides authentication, database and video storage.
+
+## Community chat
+
+LUMEN CINEMA includes one shared real-time chat room. Only signed-in members with an approved profile can read or send messages. Pending, rejected, banned, and anonymous users cannot access chat. Messages are limited to 1,000 characters; sender names are assigned by a database trigger rather than trusted from the browser. Realtime updates use Supabase Realtime Postgres Changes.
