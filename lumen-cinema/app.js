@@ -140,7 +140,7 @@ function adminPage() {
   const pendingMembers = state.profiles.filter(p => p.status === 'pending');
   const pendingVideos = state.videos.filter(v => v.status === 'pending');
   const invitePanel = '<div class="panel"><h3>Mời thành viên bằng liên kết riêng</h3>' +
-    '<p class="help">Mỗi liên kết gắn với đúng email người được mời, không tự hết hạn và chỉ dùng một lần. Người không có lời mời vẫn có thể tạo tài khoản Pending nhưng không xem được thư viện.</p>' +
+    '<p class="help">Mỗi liên kết gắn với đúng email người được mời, không tự hết hạn và chỉ dùng một lần. Tạo link mới cho cùng email sẽ tự thu hồi link cũ chưa dùng. Người không có lời mời vẫn có thể tạo tài khoản Pending nhưng không xem được thư viện.</p>' +
     '<form id="invite-form" class="form-grid">' +
     '<div class="field"><label for="invite-email">Email người được mời</label><input id="invite-email" name="email" type="email" required autocomplete="off" placeholder="thanhvien@example.com"></div>' +
     '<button class="btn primary" type="submit">TẠO LINK MỜI</button></form>' +
