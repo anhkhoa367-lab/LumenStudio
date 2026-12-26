@@ -24,7 +24,7 @@ const state = {
   uploadStatus: '', loading: false, otpEmail: '',
   inviteToken: inviteTokenIsValid ? inviteTokenParam : '',
   inviteEmail: inviteTokenIsValid ? inviteEmailParam : '',
-  inviteLink: ''
+  inviteLink: '', chatMessages: [], chatChannel: null, chatSending: false
 };
 
 function esc(value) {
@@ -65,7 +65,7 @@ function header() {
     '<a class="brand" href="./"><span class="brand-icon">L</span><span>LUMEN CINEMA<small>YOUR PRIVATE VIDEO WORLD</small></span></a>' +
     '<nav class="nav">' +
       '<button data-page="home" class="' + (state.page === 'home' ? 'active' : '') + '">Khám phá</button>' +
-      (isApproved() ? '<button data-page="studio" class="' + (state.page === 'studio' ? 'active' : '') + '">My Studio</button>' : '') +
+      (isApproved() ? '<button data-page="studio" class="' + (state.page === 'studio' ? 'active' : '') + '">My Studio</button><button data-page="chat" class="' + (state.page === 'chat' ? 'active' : '') + '">Chat</button>' : '') +
       (isAdmin() ? '<button data-page="admin" class="' + (state.page === 'admin' ? 'active' : '') + '">Admin</button>' : '') +
     '</nav><div class="top-actions">' +
       (state.user
@@ -154,6 +154,63 @@ function adminPage() {
     '</div><div class="panel"><h3>Kiểm duyệt video</h3>' + videoRows(state.videos, true) + '</div>';
 }
 
+
+function chatPage() {
+  if (!isApproved()) return '<div class="page-title"><h1>Chat</h1><p>Phòng chat chỉ dành cho thành viên đã được duyệt.</p></div>' + statusPanel();
+  const messages = state.chatMessages.map(function (m) {
+    const mine = m.user_id === state.user.id;
+    const stamp = new Date(m.created_at).toLocaleString('vi-VN', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'});
+    return '<article class="chat-message ' + (mine ? 'mine' : '') + '"><div class="chat-message-meta"><strong>' + esc(m.sender_name || 'Thành viên') + '</strong><time>' + esc(stamp) + '</time></div><p>' + esc(m.content).replace(/\n/g, '<br>') + '</p></article>';
+  }).join('');
+  return '<div class="page-title"><div class="eyebrow">LUMEN COMMUNITY</div><h1>Phòng chat</h1><p>Trò chuyện cùng các thành viên LUMEN CINEMA. Hãy lịch sự và không chia sẻ thông tin riêng tư.</p></div>' +
+    '<section class="panel chat-panel"><div class="chat-toolbar"><div><strong>Phòng chung</strong><span class="chat-live"><i></i> Tin nhắn trực tiếp</span></div><span class="help">Tối đa 1.000 ký tự mỗi tin</span></div>' +
+    '<div class="chat-messages" id="chat-messages">' + (messages || '<div class="empty chat-empty">Chưa có tin nhắn. Hãy mở màn trò chuyện đầu tiên!</div>') + '</div>' +
+    '<form id="chat-form" class="chat-compose"><textarea id="chat-content" name="content" maxlength="1000" rows="2" placeholder="Viết tin nhắn..." required></textarea><button class="btn primary" type="submit" ' + (state.chatSending ? 'disabled' : '') + '>Gửi ↗</button></form></section>';
+}
+async function loadChatMessages() {
+  if (!isApproved()) { state.chatMessages = []; return; }
+  const result = await supabase.from('chat_messages').select('id,user_id,sender_name,content,created_at').order('created_at', {ascending:false}).limit(100);
+  if (result.error) throw result.error;
+  state.chatMessages = (result.data || []).reverse();
+}
+function startChatRealtime() {
+  if (!isApproved() || !supabase) return;
+  if (state.chatChannel) supabase.removeChannel(state.chatChannel);
+  state.chatChannel = supabase.channel('lumen-cinema-chat')
+    .on('postgres_changes', {event:'INSERT', schema:'public', table:'chat_messages'}, function (payload) {
+      const row = payload.new;
+      if (!row || state.chatMessages.some(m => m.id === row.id)) return;
+      state.chatMessages.push(row);
+      if (state.chatMessages.length > 100) state.chatMessages.shift();
+      if (state.page === 'chat') {
+        render();
+        const list = document.getElementById('chat-messages');
+        if (list) list.scrollTop = list.scrollHeight;
+      }
+    })
+    .subscribe();
+}
+async function sendChatMessage(form) {
+  if (!isApproved()) throw new Error('Chỉ thành viên đã được duyệt mới có thể chat.');
+  const field = form.querySelector('[name="content"]');
+  const content = String(field ? field.value : '').trim();
+  if (!content) throw new Error('Hãy nhập nội dung tin nhắn.');
+  if (content.length > 1000) throw new Error('Tin nhắn tối đa 1.000 ký tự.');
+  state.chatSending = true;
+  const button = form.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+  const result = await supabase.from('chat_messages').insert({user_id:state.user.id, content:content}).select('id,user_id,sender_name,content,created_at').single();
+  state.chatSending = false;
+  if (button && button.isConnected) button.disabled = false;
+  if (result.error) throw result.error;
+  if (!state.chatMessages.some(m => m.id === result.data.id)) state.chatMessages.push(result.data);
+  render();
+  const list = document.getElementById('chat-messages');
+  if (list) list.scrollTop = list.scrollHeight;
+  const input = document.getElementById('chat-content');
+  if (input) input.focus();
+}
+
 function authScreen() {
   const signup = state.authMode === 'signup';
   const title = signup ? 'Tạo tài khoản của bạn' : 'Chào mừng trở lại';
@@ -218,11 +275,11 @@ function render() {
     root.innerHTML = authScreen();
     return;
   }
-  let page = state.page === 'studio' ? studioPage() : (state.page === 'admin' ? adminPage() : homePage());
+  let page = state.page === 'studio' ? studioPage() : (state.page === 'admin' ? adminPage() : (state.page === 'chat' ? chatPage() : homePage()));
   root.innerHTML = '<div class="shell">' + header() + '<main>' + page + '</main><footer class="footer"><span>© ' + new Date().getFullYear() + ' LUMEN CINEMA</span><span>Private by design · Share content you have permission to distribute</span></footer></div>' + modalHTML();
 }
 async function loadAccount() {
-  if (!state.user) { state.profile = null; state.videos = []; state.myVideos = []; state.profiles = []; render(); return; }
+  if (!state.user) { if (state.chatChannel) { supabase.removeChannel(state.chatChannel); state.chatChannel = null; } state.profile = null; state.videos = []; state.myVideos = []; state.profiles = []; state.chatMessages = []; render(); return; }
   const profileResult = await supabase.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
   if (profileResult.error) throw profileResult.error;
   state.profile = profileResult.data;
@@ -236,8 +293,11 @@ async function loadAccount() {
       if (profileList.error) throw profileList.error;
       state.profiles = profileList.data || [];
     }
+    await loadChatMessages();
+    startChatRealtime();
   } else {
-    state.videos = []; state.myVideos = []; state.profiles = [];
+    if (state.chatChannel) { supabase.removeChannel(state.chatChannel); state.chatChannel = null; }
+    state.videos = []; state.myVideos = []; state.profiles = []; state.chatMessages = [];
   }
   render();
 }
@@ -572,6 +632,11 @@ root.addEventListener('submit', async function (event) {
     event.preventDefault();
     try { await startUpload(form); }
     catch (err) { setNotice(err.message || 'Upload thất bại.', 'error'); }
+  }
+  if (form.id === 'chat-form') {
+    event.preventDefault();
+    try { await sendChatMessage(form); }
+    catch (err) { state.chatSending = false; setNotice(err.message || 'Không thể gửi tin nhắn.', 'error'); }
   }
   if (form.id === 'invite-form') {
     event.preventDefault();
