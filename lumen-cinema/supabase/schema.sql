@@ -425,3 +425,139 @@ using (
 -- update public.profiles
 -- set role='admin', status='approved'
 -- where id=(select id from auth.users where email='YOUR_LOGIN_EMAIL');
+
+
+-- LUMEN FRIENDS + PRIVATE ONE-TO-ONE MESSAGING.
+-- Search exposes only approved display names, never email addresses.
+create table if not exists public.friend_requests (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references public.profiles(id) on delete cascade,
+  addressee_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending','accepted','rejected','cancelled')),
+  created_at timestamptz not null default now(),
+  responded_at timestamptz,
+  constraint friend_requests_not_self check (requester_id <> addressee_id)
+);
+create index if not exists friend_requests_addressee_idx on public.friend_requests(addressee_id, created_at desc) where status='pending';
+create index if not exists friend_requests_requester_idx on public.friend_requests(requester_id, created_at desc);
+create unique index if not exists friend_requests_one_pending_direction on public.friend_requests(requester_id, addressee_id) where status='pending';
+create table if not exists public.friendships (
+  user_low uuid not null references public.profiles(id) on delete cascade,
+  user_high uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key(user_low,user_high),
+  constraint friendships_ordered check(user_low < user_high)
+);
+create index if not exists friendships_high_idx on public.friendships(user_high);
+create table if not exists public.direct_messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null references public.profiles(id) on delete cascade,
+  recipient_id uuid not null references public.profiles(id) on delete cascade,
+  sender_name text not null default 'Thành viên',
+  content text not null check(char_length(trim(content)) between 1 and 1000),
+  created_at timestamptz not null default now(),
+  constraint direct_messages_not_self check(sender_id <> recipient_id)
+);
+create index if not exists direct_messages_pair_created_idx on public.direct_messages(least(sender_id,recipient_id), greatest(sender_id,recipient_id), created_at desc);
+alter table public.friend_requests enable row level security;
+alter table public.friendships enable row level security;
+alter table public.direct_messages enable row level security;
+revoke all on public.friend_requests, public.friendships, public.direct_messages from anon, authenticated;
+grant select on public.friend_requests, public.friendships, public.direct_messages to authenticated;
+grant insert (sender_id,recipient_id,content) on public.direct_messages to authenticated;
+create policy "Users read their own friend requests" on public.friend_requests for select to authenticated using(requester_id=(select auth.uid()) or addressee_id=(select auth.uid()));
+create policy "Users read their friendships" on public.friendships for select to authenticated using(user_low=(select auth.uid()) or user_high=(select auth.uid()));
+create policy "Friends read direct messages" on public.direct_messages for select to authenticated using(
+ (sender_id=(select auth.uid()) or recipient_id=(select auth.uid()))
+ and exists(select 1 from public.friendships f where f.user_low=least(direct_messages.sender_id,direct_messages.recipient_id) and f.user_high=greatest(direct_messages.sender_id,direct_messages.recipient_id))
+);
+create policy "Friends send direct messages" on public.direct_messages for insert to authenticated with check(
+ sender_id=(select auth.uid()) and char_length(trim(content)) between 1 and 1000
+ and exists(select 1 from public.profiles p where p.id=sender_id and p.status='approved')
+ and exists(select 1 from public.profiles p where p.id=recipient_id and p.status='approved')
+ and exists(select 1 from public.friendships f where f.user_low=least(sender_id,recipient_id) and f.user_high=greatest(sender_id,recipient_id))
+);
+create or replace function public.lumen_search_members(search_text text)
+returns table(user_id uuid, display_name text) language plpgsql security definer set search_path='' stable as $$
+declare actor uuid:=auth.uid();
+begin
+ if actor is null or not exists(select 1 from public.profiles p where p.id=actor and p.status='approved') then raise exception 'Approved member access required'; end if;
+ if length(trim(coalesce(search_text,'')))<2 then raise exception 'Enter at least 2 characters'; end if;
+ return query select p.id,coalesce(nullif(trim(p.display_name),''),'Thành viên') from public.profiles p
+ where p.status='approved' and p.id<>actor and p.display_name ilike '%'||trim(search_text)||'%' order by p.display_name limit 20;
+end; $$;
+create or replace function public.lumen_send_friend_request(target_user uuid)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); req_id uuid;
+begin
+ if actor is null or not exists(select 1 from public.profiles p where p.id=actor and p.status='approved') then raise exception 'Approved member access required'; end if;
+ if target_user is null or target_user=actor or not exists(select 1 from public.profiles p where p.id=target_user and p.status='approved') then raise exception 'Member not found'; end if;
+ if exists(select 1 from public.friendships f where f.user_low=least(actor,target_user) and f.user_high=greatest(actor,target_user)) then raise exception 'You are already friends'; end if;
+ if exists(select 1 from public.friend_requests r where r.requester_id=target_user and r.addressee_id=actor and r.status='pending') then raise exception 'This member has already sent you a request. Accept it in Friend requests.'; end if;
+ if exists(select 1 from public.friend_requests r where r.requester_id=actor and r.addressee_id=target_user and r.status='pending') then raise exception 'Friend request already sent'; end if;
+ if (select count(*) from public.friend_requests r where r.requester_id=actor and r.status='pending')>=20 then raise exception 'You have reached the limit of 20 pending requests'; end if;
+ if (select count(*) from public.friend_requests r where r.requester_id=actor and r.created_at>now()-interval '24 hours')>=30 then raise exception 'Daily friend request limit reached'; end if;
+ insert into public.friend_requests(requester_id,addressee_id) values(actor,target_user) returning id into req_id; return req_id;
+end; $$;
+create or replace function public.lumen_respond_friend_request(request_id uuid, decision text)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); req public.friend_requests%rowtype;
+begin
+ if actor is null or decision not in ('accepted','rejected') then raise exception 'Invalid request'; end if;
+ select * into req from public.friend_requests where id=request_id and addressee_id=actor and status='pending' for update;
+ if not found then raise exception 'Friend request is no longer available'; end if;
+ if not exists(select 1 from public.profiles p where p.id=actor and p.status='approved') or not exists(select 1 from public.profiles p where p.id=req.requester_id and p.status='approved') then raise exception 'Both members must be approved'; end if;
+ update public.friend_requests set status=decision,responded_at=now() where id=request_id;
+ if decision='accepted' then insert into public.friendships(user_low,user_high) values(least(actor,req.requester_id),greatest(actor,req.requester_id)) on conflict do nothing; end if;
+ return true;
+end; $$;
+create or replace function public.lumen_remove_friend(target_user uuid)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid();
+begin
+ if actor is null or target_user is null or target_user=actor then raise exception 'Invalid member'; end if;
+ delete from public.friendships where user_low=least(actor,target_user) and user_high=greatest(actor,target_user);
+ if not found then raise exception 'Friendship not found'; end if; return true;
+end; $$;
+create or replace function public.lumen_friend_overview()
+returns table(member_id uuid, display_name text, relation text, request_id uuid, created_at timestamptz)
+language plpgsql security definer set search_path='' stable as $$
+declare actor uuid:=auth.uid();
+begin
+ if actor is null or not exists(select 1 from public.profiles p where p.id=actor and p.status='approved') then raise exception 'Approved member access required'; end if;
+ return query
+ select p.id,coalesce(nullif(trim(p.display_name),''),'Thành viên'),'friend'::text,null::uuid,f.created_at from public.friendships f
+ join public.profiles p on p.id=case when f.user_low=actor then f.user_high else f.user_low end where actor in(f.user_low,f.user_high)
+ union all
+ select p.id,coalesce(nullif(trim(p.display_name),''),'Thành viên'),'incoming'::text,r.id,r.created_at from public.friend_requests r join public.profiles p on p.id=r.requester_id where r.addressee_id=actor and r.status='pending'
+ union all
+ select p.id,coalesce(nullif(trim(p.display_name),''),'Thành viên'),'outgoing'::text,r.id,r.created_at from public.friend_requests r join public.profiles p on p.id=r.addressee_id where r.requester_id=actor and r.status='pending'
+ order by 5 desc;
+end; $$;
+create or replace function public.lumen_set_dm_sender()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); nm text;
+begin
+ if actor is null or new.sender_id<>actor then raise exception 'Invalid sender'; end if;
+ if not exists(select 1 from public.friendships f where f.user_low=least(new.sender_id,new.recipient_id) and f.user_high=greatest(new.sender_id,new.recipient_id)) then raise exception 'You can message friends only'; end if;
+ select coalesce(nullif(trim(p.display_name),''),'Thành viên') into nm from public.profiles p where p.id=actor and p.status='approved';
+ if nm is null then raise exception 'Approved member access required'; end if;
+ if (select count(*) from public.direct_messages m where m.sender_id=actor and m.created_at>now()-interval '1 minute')>=10 then raise exception 'Message limit reached. Please wait a moment.'; end if;
+ new.sender_name:=nm; return new;
+end; $$;
+create trigger lumen_set_dm_sender_before_insert before insert on public.direct_messages for each row execute function public.lumen_set_dm_sender();
+create or replace function public.lumen_limit_group_chat()
+returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if (select count(*) from public.chat_messages m where m.user_id=new.user_id and m.created_at>now()-interval '1 minute')>=10 then raise exception 'Bạn gửi quá nhanh. Hãy chờ một chút rồi thử lại.'; end if;
+ return new;
+end; $$;
+create trigger lumen_limit_group_chat_before_insert before insert on public.chat_messages for each row execute function public.lumen_limit_group_chat();
+revoke all on function public.lumen_search_members(text),public.lumen_send_friend_request(uuid),public.lumen_respond_friend_request(uuid,text),public.lumen_remove_friend(uuid),public.lumen_friend_overview() from public,anon;
+revoke all on function public.lumen_set_dm_sender(),public.lumen_limit_group_chat() from public,anon,authenticated;
+grant execute on function public.lumen_search_members(text),public.lumen_send_friend_request(uuid),public.lumen_respond_friend_request(uuid,text),public.lumen_remove_friend(uuid),public.lumen_friend_overview() to authenticated;
+do $$ begin
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='friend_requests') then alter publication supabase_realtime add table public.friend_requests; end if;
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='friendships') then alter publication supabase_realtime add table public.friendships; end if;
+ if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='direct_messages') then alter publication supabase_realtime add table public.direct_messages; end if;
+end $$;
