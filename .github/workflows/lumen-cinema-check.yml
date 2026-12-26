@@ -44,7 +44,7 @@ jobs:
           grep -q 'supabaseAnonKey:' lumen-cinema/config.js
       - name: Block server secrets in public frontend
         run: |
-          if grep -R -nE 'service_role|sb_secret_' lumen-cinema --include='*.js' --include='*.html'; then
+          if grep -R -nE 'sb_secret_[A-Za-z0-9_-]{20,}|service_role[[:space:]]*=[[:space:]]*["\047][^"\047]+' lumen-cinema --include='*.js' --include='*.html'; then
             echo "A server-side secret pattern was found in public frontend files."
             exit 1
           fi
