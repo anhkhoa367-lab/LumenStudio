@@ -24,7 +24,8 @@ const state = {
   uploadStatus: '', loading: false, otpEmail: '',
   inviteToken: inviteTokenIsValid ? inviteTokenParam : '',
   inviteEmail: inviteTokenIsValid ? inviteEmailParam : '',
-  inviteLink: '', chatMessages: [], chatChannel: null, chatSending: false
+  inviteLink: '', chatMessages: [], chatChannel: null, chatSending: false,
+  friends: [], friendSearchResults: [], dmMessages: [], activeFriend: null, dmChannel: null, friendSearch: ''
 };
 
 function esc(value) {
@@ -65,7 +66,7 @@ function header() {
     '<a class="brand" href="./"><span class="brand-icon">L</span><span>LUMEN CINEMA<small>YOUR PRIVATE VIDEO WORLD</small></span></a>' +
     '<nav class="nav">' +
       '<button data-page="home" class="' + (state.page === 'home' ? 'active' : '') + '">Khám phá</button>' +
-      (isApproved() ? '<button data-page="studio" class="' + (state.page === 'studio' ? 'active' : '') + '">My Studio</button><button data-page="chat" class="' + (state.page === 'chat' ? 'active' : '') + '">Chat</button>' : '') +
+      (isApproved() ? '<button data-page="studio" class="' + (state.page === 'studio' ? 'active' : '') + '">My Studio</button><button data-page="chat" class="' + (state.page === 'chat' ? 'active' : '') + '">Chat</button><button data-page="friends" class="' + (state.page === 'friends' || state.page === 'dm' ? 'active' : '') + '">Bạn bè</button>' : '') +
       (isAdmin() ? '<button data-page="admin" class="' + (state.page === 'admin' ? 'active' : '') + '">Admin</button>' : '') +
     '</nav><div class="top-actions">' +
       (state.user
@@ -211,6 +212,31 @@ async function sendChatMessage(form) {
   if (input) input.focus();
 }
 
+
+function friendsPage(){
+ if(!isApproved())return statusPanel();
+ const friends=state.friends.filter(x=>x.relation==='friend'),incoming=state.friends.filter(x=>x.relation==='incoming'),outgoing=state.friends.filter(x=>x.relation==='outgoing');
+ const results=state.friendSearchResults.map(x=>'<div class="list-row"><div class="row-main"><strong>'+esc(x.display_name)+'</strong><small>Thành viên LUMEN đã được duyệt</small></div><div class="row-actions"><button class="btn primary small" data-action="send-friend-request" data-id="'+esc(x.user_id)+'">Kết bạn</button></div></div>').join('');
+ return '<div class="page-title"><div class="eyebrow">LUMEN CONNECTIONS</div><h1>Bạn bè</h1><p>Tìm thành viên LUMEN, gửi lời mời và trò chuyện riêng sau khi kết bạn.</p></div>'+noticeHTML()+
+ '<section class="panel"><h3>Tìm thành viên</h3><form id="friend-search-form" class="chat-compose"><input name="term" maxlength="60" minlength="2" placeholder="Nhập tên thành viên (ít nhất 2 ký tự)" value="'+esc(state.friendSearch)+'" required><button class="btn primary" type="submit">Tìm kiếm</button></form>'+(results||(state.friendSearch?'<div class="empty">Không tìm thấy thành viên phù hợp.</div>':'<p class="help">Chỉ tìm thấy thành viên đã duyệt. Email không hiển thị.</p>'))+'</section>'+
+ '<section class="panel"><h3>Lời mời kết bạn <span class="pill">'+incoming.length+'</span></h3>'+(incoming.length?incoming.map(x=>'<div class="list-row"><div class="row-main"><strong>'+esc(x.display_name)+'</strong></div><div class="row-actions"><button class="btn teal small" data-action="respond-friend" data-id="'+esc(x.request_id)+'" data-decision="accepted">Chấp nhận</button><button class="btn danger small" data-action="respond-friend" data-id="'+esc(x.request_id)+'" data-decision="rejected">Từ chối</button></div></div>').join(''):'<div class="empty">Chưa có lời mời mới.</div>')+'</section>'+
+ '<section class="panel"><h3>Đã gửi <span class="pill">'+outgoing.length+'</span></h3>'+(outgoing.length?outgoing.map(x=>'<div class="list-row"><div class="row-main"><strong>'+esc(x.display_name)+'</strong><small>Đang chờ phản hồi</small></div></div>').join(''):'<div class="empty">Chưa có lời mời đang chờ.</div>')+'</section>'+
+ '<section class="panel"><h3>Bạn bè của tôi <span class="pill">'+friends.length+'</span></h3>'+(friends.length?friends.map(x=>'<div class="list-row"><div class="row-main"><strong>'+esc(x.display_name)+'</strong><small>Đã kết bạn · Nhắn tin riêng</small></div><div class="row-actions"><button class="btn primary small" data-action="open-dm" data-id="'+esc(x.member_id)+'">Nhắn tin</button><button class="btn danger small" data-action="remove-friend" data-id="'+esc(x.member_id)+'">Hủy kết bạn</button></div></div>').join(''):'<div class="empty">Chưa có bạn bè. Hãy tìm thành viên để kết nối!</div>')+'</section>';
+}
+function dmPage(){
+ if(!state.activeFriend)return friendsPage();
+ const messages=state.dmMessages.map(m=>{const mine=m.sender_id===state.user.id,stamp=new Date(m.created_at).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'});return '<article class="chat-message '+(mine?'mine':'')+'"><div class="chat-message-meta"><strong>'+(mine?'Bạn':esc(m.sender_name||state.activeFriend.display_name))+'</strong><time>'+esc(stamp)+'</time></div><p>'+esc(m.content).replace(/\n/g,'<br>')+'</p></article>';}).join('');
+ return '<div class="page-title"><button class="btn small" data-page="friends">← Bạn bè</button><h1>'+esc(state.activeFriend.display_name)+'</h1><p>Trò chuyện riêng giữa hai thành viên LUMEN.</p></div>'+noticeHTML()+
+ '<section class="panel chat-panel"><div class="chat-toolbar"><strong>Trò chuyện riêng</strong><span class="help">1.000 ký tự/tin · 10 tin/phút</span></div><div class="chat-messages" id="dm-messages">'+(messages||'<div class="empty chat-empty">Chưa có tin nhắn. Hãy gửi lời chào!</div>')+'</div><form id="dm-form" class="chat-compose"><textarea name="content" maxlength="1000" rows="2" placeholder="Nhắn tin..." required></textarea><button class="btn primary" type="submit" '+(state.chatSending?'disabled':'')+'>Gửi ↗</button></form></section>';
+}
+async function loadFriendOverview(){if(!isApproved()){state.friends=[];return;}const r=await supabase.rpc('lumen_friend_overview');if(r.error)throw r.error;state.friends=r.data||[];}
+async function loadDirectMessages(id){if(!isApproved()||!id){state.dmMessages=[];return;}const r=await supabase.from('direct_messages').select('id,sender_id,recipient_id,sender_name,content,created_at').or('and(sender_id.eq.'+state.user.id+',recipient_id.eq.'+id+'),and(sender_id.eq.'+id+',recipient_id.eq.'+state.user.id+')').order('created_at',{ascending:false}).limit(100);if(r.error)throw r.error;state.dmMessages=(r.data||[]).reverse();}
+async function sendDirectMessage(form){if(!isApproved()||!state.activeFriend)throw Error('Bạn cần kết bạn trước khi nhắn tin.');const content=String(form.querySelector('[name="content"]').value||'').trim();if(!content||content.length>1000)throw Error('Tin nhắn phải từ 1 đến 1.000 ký tự.');state.chatSending=true;const r=await supabase.from('direct_messages').insert({sender_id:state.user.id,recipient_id:state.activeFriend.member_id,content}).select('id,sender_id,recipient_id,sender_name,content,created_at').single();state.chatSending=false;if(r.error)throw r.error;if(!state.dmMessages.some(m=>m.id===r.data.id))state.dmMessages.push(r.data);render();const list=document.getElementById('dm-messages');if(list)list.scrollTop=list.scrollHeight;}
+function startFriendsRealtime(){if(!isApproved()||!supabase)return;if(state.dmChannel)supabase.removeChannel(state.dmChannel);state.dmChannel=supabase.channel('lumen-friends-'+state.user.id)
+ .on('postgres_changes',{event:'*',schema:'public',table:'friend_requests'},async()=>{try{await loadFriendOverview();if(state.page==='friends')render();}catch(e){console.warn(e);}})
+ .on('postgres_changes',{event:'*',schema:'public',table:'friendships'},async()=>{try{await loadFriendOverview();if(state.page==='friends')render();}catch(e){console.warn(e);}})
+ .on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},async(payload)=>{const row=payload.new;if(!row||(row.sender_id!==state.user.id&&row.recipient_id!==state.user.id)||!state.activeFriend||(row.sender_id!==state.activeFriend.member_id&&row.recipient_id!==state.activeFriend.member_id))return;if(!state.dmMessages.some(m=>m.id===row.id))state.dmMessages.push(row);if(state.page==='dm'){render();const list=document.getElementById('dm-messages');if(list)list.scrollTop=list.scrollHeight;}}).subscribe();}
+
 function authScreen() {
   const signup = state.authMode === 'signup';
   const title = signup ? 'Tạo tài khoản của bạn' : 'Chào mừng trở lại';
@@ -275,11 +301,11 @@ function render() {
     root.innerHTML = authScreen();
     return;
   }
-  let page = state.page === 'studio' ? studioPage() : (state.page === 'admin' ? adminPage() : (state.page === 'chat' ? chatPage() : homePage()));
+  let page = state.page === 'studio' ? studioPage() : (state.page === 'admin' ? adminPage() : (state.page === 'chat' ? chatPage() : (state.page === 'friends' ? friendsPage() : (state.page === 'dm' ? dmPage() : homePage()))));
   root.innerHTML = '<div class="shell">' + header() + '<main>' + page + '</main><footer class="footer"><span>© ' + new Date().getFullYear() + ' LUMEN CINEMA</span><span>Private by design · Share content you have permission to distribute</span></footer></div>' + modalHTML();
 }
 async function loadAccount() {
-  if (!state.user) { if (state.chatChannel) { supabase.removeChannel(state.chatChannel); state.chatChannel = null; } state.profile = null; state.videos = []; state.myVideos = []; state.profiles = []; state.chatMessages = []; render(); return; }
+  if (!state.user) { if (state.chatChannel) { supabase.removeChannel(state.chatChannel); state.chatChannel = null; } if(state.dmChannel){supabase.removeChannel(state.dmChannel);state.dmChannel=null;} state.profile = null; state.videos = []; state.myVideos = []; state.profiles = []; state.chatMessages = []; state.friends=[]; state.dmMessages=[]; state.activeFriend=null; if(state.dmChannel){supabase.removeChannel(state.dmChannel);state.dmChannel=null;} state.friends=[]; state.dmMessages=[]; state.activeFriend=null; render(); return; }
   const profileResult = await supabase.from('profiles').select('*').eq('id', state.user.id).maybeSingle();
   if (profileResult.error) throw profileResult.error;
   state.profile = profileResult.data;
@@ -295,6 +321,8 @@ async function loadAccount() {
     }
     await loadChatMessages();
     startChatRealtime();
+    await loadFriendOverview();
+    startFriendsRealtime();
   } else {
     if (state.chatChannel) { supabase.removeChannel(state.chatChannel); state.chatChannel = null; }
     state.videos = []; state.myVideos = []; state.profiles = []; state.chatMessages = [];
@@ -523,6 +551,7 @@ root.addEventListener('click', async function (event) {
     if (target.hasAttribute('data-page')) {
       state.page = target.getAttribute('data-page');
       state.notice = '';
+      if(state.page==='friends') await loadFriendOverview();
       render();
       return;
     }
@@ -613,6 +642,10 @@ root.addEventListener('click', async function (event) {
         setNotice('Đã xóa video.', 'success');
       }
     }
+    else if(action==='send-friend-request'){const r=await supabase.rpc('lumen_send_friend_request',{target_user:target.getAttribute('data-id')});if(r.error)throw r.error;await loadFriendOverview();state.friendSearchResults=[];setNotice('Đã gửi lời mời kết bạn.','success');}
+    else if(action==='respond-friend'){const r=await supabase.rpc('lumen_respond_friend_request',{request_id:target.getAttribute('data-id'),decision:target.getAttribute('data-decision')});if(r.error)throw r.error;await loadFriendOverview();setNotice('Đã cập nhật lời mời kết bạn.','success');}
+    else if(action==='remove-friend'){if(confirm('Hủy kết bạn với thành viên này?')){const r=await supabase.rpc('lumen_remove_friend',{target_user:target.getAttribute('data-id')});if(r.error)throw r.error;await loadFriendOverview();setNotice('Đã hủy kết bạn.','success');}}
+    else if(action==='open-dm'){const friend=state.friends.find(x=>x.relation==='friend'&&x.member_id===target.getAttribute('data-id'));if(!friend)throw Error('Hai tài khoản chưa là bạn bè.');state.activeFriend=friend;await loadDirectMessages(friend.member_id);state.page='dm';state.notice='';render();const list=document.getElementById('dm-messages');if(list)list.scrollTop=list.scrollHeight;}
     else if (action === 'pause-upload' && state.activeUpload) { await state.activeUpload.abort(); state.activeUpload = null; state.uploadStatus = 'Đã tạm dừng. Chọn lại đúng file và gửi lại biểu mẫu để tiếp tục phiên TUS.'; render(); }
   } catch (err) {
     setNotice(err.message || 'Đã xảy ra lỗi.', 'error');
@@ -638,6 +671,8 @@ root.addEventListener('submit', async function (event) {
     try { await sendChatMessage(form); }
     catch (err) { state.chatSending = false; setNotice(err.message || 'Không thể gửi tin nhắn.', 'error'); }
   }
+  if(form.id==='friend-search-form'){event.preventDefault();try{const term=String(new FormData(form).get('term')||'').trim();state.friendSearch=term;if(term.length<2)throw Error('Nhập ít nhất 2 ký tự.');const r=await supabase.rpc('lumen_search_members',{search_text:term});if(r.error)throw r.error;const known=new Set(state.friends.filter(x=>x.relation==='friend').map(x=>x.member_id));state.friendSearchResults=(r.data||[]).filter(x=>!known.has(x.user_id));render();}catch(err){setNotice(err.message||'Không thể tìm thành viên.','error');}}
+  if(form.id==='dm-form'){event.preventDefault();try{await sendDirectMessage(form);}catch(err){state.chatSending=false;setNotice(err.message||'Không thể gửi tin nhắn.','error');}}
   if (form.id === 'invite-form') {
     event.preventDefault();
     const submit = form.querySelector('button[type=submit]');
