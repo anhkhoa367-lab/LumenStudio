@@ -43,10 +43,12 @@ Bấm **Save changes** nếu có thay đổi. Không thêm wildcard rộng nếu
 Trong **Authentication → Sign In / Providers → Email**:
 
 - Email provider: bật.
-- Email confirmation: giữ bật để xác minh địa chỉ email.
-- Không tắt xác minh email chỉ để làm cho đăng nhập dễ hơn.
+- **Confirm email: giữ ON** khi cho người khác đăng ký công khai.
+- Form đăng ký trong ứng dụng yêu cầu tên hiển thị, email, mật khẩu và xác nhận mật khẩu; mật khẩu cần ít nhất 8 ký tự và hai ô mật khẩu phải khớp.
+- Người đăng ký phải bấm liên kết xác nhận email trước lần đăng nhập đầu tiên. Đây là xác nhận quyền sở hữu địa chỉ email, khác với OTP đăng nhập mỗi lần.
+- Không tắt xác minh email chỉ để làm cho đăng nhập dễ hơn: nếu tắt, người khác có thể đăng ký bằng địa chỉ email không thuộc quyền sở hữu của họ.
 
-Supabase Free dùng SMTP mặc định có giới hạn gửi thư và chỉ phù hợp thử nghiệm, không phải máy chủ gửi thư cho cộng đồng rộng. Không thiết lập SMTP trả phí vì mục tiêu hiện tại là 0 đồng.
+Supabase Free dùng SMTP mặc định có giới hạn và không phù hợp gửi xác nhận cho cộng đồng công khai rộng. Nếu chưa có dịch vụ gửi thư phù hợp, chỉ thử nghiệm với tài khoản được phép; chưa mở đăng ký rộng. Không thiết lập SMTP trả phí hoặc nhập thẻ thanh toán vì mục tiêu hiện tại là 0 đồng.
 
 ## 5. Email OTP (mã 6 số)
 
@@ -92,7 +94,7 @@ Luồng OTP trong ứng dụng dùng `shouldCreateUser: false`: nó chỉ đăng
 Chỉ người lớn/giám hộ đang quản lý dự án thực hiện bước này.
 
 1. Dùng quy trình email + mật khẩu để tạo tài khoản quản trị.
-2. Xác minh email.
+2. Mở hộp thư và xác minh email trước khi đăng nhập lần đầu.
 3. Trong Supabase Dashboard → **Authentication → Users**, tìm đúng tài khoản vừa tạo.
 4. Mở **SQL Editor** và chạy câu lệnh bên dưới sau khi thay email mẫu bằng email của tài khoản quản trị. Không đưa email/mật khẩu vào mã nguồn.
 
