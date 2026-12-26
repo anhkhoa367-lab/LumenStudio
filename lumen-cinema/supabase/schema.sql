@@ -637,3 +637,23 @@ revoke all on function public.create_member_invite() from public, anon;
 grant execute on function public.create_member_invite() to authenticated;
 revoke all on function public.redeem_member_invite(text) from public, anon;
 grant execute on function public.redeem_member_invite(text) to authenticated;
+
+
+-- Strict single-use invitation redemption: every second attempt is rejected.
+create or replace function public.redeem_member_invite(invite_token text)
+returns boolean language plpgsql security definer set search_path = public, auth, extensions as $$
+declare actor_id uuid := auth.uid(); invite_id uuid; invite_redeemed_at timestamptz;
+begin
+  if actor_id is null then raise exception 'Sign in before redeeming an invitation'; end if;
+  if invite_token is null or invite_token !~ '^[0-9a-fA-F]{64}$' then raise exception 'Invitation link is invalid'; end if;
+  select id, redeemed_at into invite_id, invite_redeemed_at from public.member_invites
+   where token_hash = encode(extensions.digest(lower(invite_token), 'sha256'), 'hex') and revoked_at is null for update;
+  if invite_id is null then raise exception 'Invitation is invalid or revoked'; end if;
+  if invite_redeemed_at is not null then raise exception 'Invitation has already been used'; end if;
+  update public.profiles set status = 'approved' where id = actor_id and status = 'pending';
+  if not found then raise exception 'Only a pending member account can redeem an invitation'; end if;
+  update public.member_invites set redeemed_at = now(), redeemed_by = actor_id where id = invite_id;
+  return true;
+end; $$;
+revoke all on function public.redeem_member_invite(text) from public, anon;
+grant execute on function public.redeem_member_invite(text) to authenticated;
