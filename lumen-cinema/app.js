@@ -15,7 +15,6 @@ const root = document.getElementById('app');
 const inviteParams = new URLSearchParams(window.location.search);
 const inviteTokenParam = inviteParams.get('invite') || '';
 const inviteTokenIsValid = /^[0-9a-f]{64}$/i.test(inviteTokenParam);
-const inviteEmailParam = (inviteParams.get('email') || '').trim().toLowerCase();
 
 const state = {
   user: null, profile: null, videos: [], myVideos: [], profiles: [],
@@ -23,7 +22,6 @@ const state = {
   filter: 'all', search: '', activeUpload: null, uploadPercent: 0,
   uploadStatus: '', loading: false, otpEmail: '',
   inviteToken: inviteTokenIsValid ? inviteTokenParam : '',
-  inviteEmail: inviteTokenIsValid ? inviteEmailParam : '',
   inviteLink: '', chatMessages: [], chatChannel: null, chatSending: false,
   friends: [], friendSearchResults: [], dmMessages: [], activeFriend: null, dmChannel: null, friendSearch: ''
 };
@@ -141,11 +139,9 @@ function adminPage() {
   const pendingMembers = state.profiles.filter(p => p.status === 'pending');
   const pendingVideos = state.videos.filter(v => v.status === 'pending');
   const invitePanel = '<div class="panel"><h3>Mời thành viên bằng liên kết riêng</h3>' +
-    '<p class="help">Mỗi liên kết gắn với đúng email người được mời, không tự hết hạn và chỉ dùng một lần. Tạo link mới cho cùng email sẽ tự thu hồi link cũ chưa dùng. Người không có lời mời vẫn có thể tạo tài khoản Pending nhưng không xem được thư viện.</p>' +
-    '<form id="invite-form" class="form-grid">' +
-    '<div class="field"><label for="invite-email">Email người được mời</label><input id="invite-email" name="email" type="email" required autocomplete="off" placeholder="thanhvien@example.com"></div>' +
-    '<button class="btn primary" type="submit">TẠO LINK MỜI</button></form>' +
-    (state.inviteLink ? '<div class="notice success"><strong>Link mời dành cho ' + esc(state.inviteEmail) + '</strong><p class="help">Sao chép và gửi riêng cho đúng người. Link không được đăng công khai.</p><input id="invite-link-output" class="search" value="' + esc(state.inviteLink) + '" readonly><div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn teal small" type="button" data-action="copy-invite">Sao chép link</button></div></div>' : '') +
+    '<p class="help">Tạo link mời không cần nhập email. Link không tự hết hạn, chỉ dùng một lần; bất kỳ người nào có link đều có thể đăng ký bằng email của họ. Không chia sẻ công khai.</p>' +
+    '<form id="invite-form" class="form-grid"><button class="btn primary" type="submit">TẠO LINK MỜI</button></form>' +
+    (state.inviteLink ? '<div class="notice success"><strong>Link mời đã sẵn sàng</strong><p class="help">Gửi riêng cho người bạn muốn mời. Ai có link đều có thể sử dụng một lần.</p><input id="invite-link-output" class="search" value="' + esc(state.inviteLink) + '" readonly><div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn teal small" type="button" data-action="copy-invite">Sao chép link</button></div></div>' : '') +
     '</div>';
   return '<div class="page-title"><div class="eyebrow">CONTROL ROOM</div><h1>Admin Dashboard</h1><p>Quản lý thành viên, link mời và kiểm duyệt video.</p></div>' + noticeHTML() +
     '<div class="stats"><div class="stat"><span>Thành viên</span><strong>' + state.profiles.length + '</strong></div><div class="stat"><span>Chờ duyệt tài khoản</span><strong>' + pendingMembers.length + '</strong></div><div class="stat"><span>Video chờ duyệt</span><strong>' + pendingVideos.length + '</strong></div></div>' +
@@ -449,7 +445,6 @@ async function redeemPendingInvite() {
   const result = await supabase.rpc('redeem_member_invite', {invite_token:state.inviteToken});
   if (result.error) throw result.error;
   state.inviteToken = '';
-  state.inviteEmail = '';
   window.history.replaceState({}, document.title, window.location.pathname);
   return true;
 }
@@ -462,14 +457,10 @@ async function handleAuth(form) {
     const passwordConfirm = String(data.get('password_confirm') || '');
     if (password.length < 8) throw new Error('Mật khẩu cần có ít nhất 8 ký tự.');
     if (password !== passwordConfirm) throw new Error('Mật khẩu xác nhận không khớp. Hãy kiểm tra lại.');
-    if (state.inviteToken && state.inviteEmail && email.toLowerCase() !== state.inviteEmail) {
-      throw new Error('Hãy sử dụng đúng email ghi trên lời mời.');
-    }
     const displayName = String(data.get('display_name') || '').trim();
     const emailRedirectUrl = new URL(window.location.origin + window.location.pathname);
     if (state.inviteToken) {
       emailRedirectUrl.searchParams.set('invite', state.inviteToken);
-      emailRedirectUrl.searchParams.set('email', email.toLowerCase());
     }
     const result = await supabase.auth.signUp({
       email,
@@ -515,21 +506,14 @@ async function verifyEmailOtp(form) {
 
 async function createMemberInvite(form) {
   if (!isAdmin()) throw new Error('Chỉ Admin mới có thể tạo link mời.');
-  const data = new FormData(form);
-  const email = String(data.get('email') || '').trim().toLowerCase();
-  if (!email) throw new Error('Hãy nhập email người được mời.');
-  const result = await supabase.rpc('create_member_invite', {
-    target_email:email
-  });
+  const result = await supabase.rpc('create_member_invite');
   if (result.error) throw result.error;
   const token = String(result.data || '');
   if (!/^[0-9a-f]{64}$/i.test(token)) throw new Error('Máy chủ không trả về token lời mời hợp lệ.');
   const link = new URL(window.location.origin + window.location.pathname);
   link.searchParams.set('invite', token);
-  link.searchParams.set('email', email);
   state.inviteLink = link.toString();
-  state.inviteEmail = email;
-  state.notice = 'Đã tạo link mời không hết hạn, chỉ dùng một lần và gắn với đúng email.';
+  state.notice = 'Đã tạo link mời không gắn với email, không hết hạn và chỉ dùng một lần.';
   state.noticeType = 'success';
   render();
 }
