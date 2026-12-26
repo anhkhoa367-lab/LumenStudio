@@ -197,7 +197,7 @@ returns text
 language plpgsql
 security definer
 set search_path = public, auth, extensions
-as $
+as $$
 declare
   actor_id uuid := auth.uid();
   normalized_email text := lower(trim(coalesce(target_email, '')));
@@ -207,8 +207,85 @@ begin
     raise exception 'Admin permission required';
   end if;
 
-  if normalized_email !~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+
+  if normalized_email !~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$' then
+    raise exception 'A valid email address is required';
+  end if;
 
+  raw_token := encode(extensions.gen_random_bytes(32), 'hex');
+
+  insert into public.member_invites (email, token_hash, created_by)
+  values (
+    normalized_email,
+    encode(extensions.digest(raw_token, 'sha256'), 'hex'),
+    actor_id
+  );
+
+  return raw_token;
+end;
+$$;
+
+-- The account email must match the invitation. A token can activate exactly one account.
+-- Repeated calls by the same authenticated user are safe retries after auth redirects.
+create or replace function public.redeem_member_invite(invite_token text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, auth, extensions
+as $$
+declare
+  actor_id uuid := auth.uid();
+  account_email text;
+  invite_id uuid;
+  invite_redeemed_by uuid;
+  invite_redeemed_at timestamptz;
+begin
+  if actor_id is null then
+    raise exception 'Sign in before redeeming an invitation';
+  end if;
+
+  if invite_token is null or invite_token !~ '^[0-9a-fA-F]{64}$' then
+    raise exception 'Invitation link is invalid';
+  end if;
+
+  select lower(trim(email)) into account_email
+    from auth.users where id = actor_id;
+  if account_email is null then
+    raise exception 'Account email is unavailable';
+  end if;
+
+  select id, redeemed_by, redeemed_at
+    into invite_id, invite_redeemed_by, invite_redeemed_at
+    from public.member_invites
+   where token_hash = encode(extensions.digest(lower(invite_token), 'sha256'), 'hex')
+     and lower(email) = account_email
+   for update;
+
+  if invite_id is null then
+    raise exception 'Invitation is invalid or does not match this account email';
+  end if;
+
+  if invite_redeemed_at is not null then
+    if invite_redeemed_by = actor_id then return true; end if;
+    raise exception 'Invitation has already been used';
+  end if;
+
+  update public.profiles set status = 'approved'
+   where id = actor_id and status in ('pending', 'approved');
+  if not found then
+    raise exception 'This account cannot redeem an invitation';
+  end if;
+
+  update public.member_invites
+     set redeemed_at = now(), redeemed_by = actor_id
+   where id = invite_id;
+  return true;
+end;
+$$;
+
+revoke all on function public.create_member_invite(text) from public, anon;
+revoke all on function public.redeem_member_invite(text) from public, anon;
+grant execute on function public.create_member_invite(text) to authenticated;
+grant execute on function public.redeem_member_invite(text) to authenticated;
 -- Create a PRIVATE bucket. Set the project's global file-size limit in Dashboard first.
 -- Start with 50 MB so this script works on the Free plan.
 -- After upgrading the project and raising the global limit, run upgrade-storage-limit.sql.
