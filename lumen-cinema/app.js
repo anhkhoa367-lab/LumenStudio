@@ -12,12 +12,19 @@ const configured = Boolean(
 const googleEnabled = configured && cfg.googleEnabled === true;
 const supabase = configured ? createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
 const root = document.getElementById('app');
+const inviteParams = new URLSearchParams(window.location.search);
+const inviteTokenParam = inviteParams.get('invite') || '';
+const inviteTokenIsValid = /^[0-9a-f]{64}$/i.test(inviteTokenParam);
+const inviteEmailParam = (inviteParams.get('email') || '').trim().toLowerCase();
 
 const state = {
   user: null, profile: null, videos: [], myVideos: [], profiles: [],
-  page: 'home', modal: null, authMode: 'login', playing: null, notice: '', noticeType: 'info',
+  page: 'home', modal: null, authMode: inviteTokenIsValid ? 'signup' : 'login', playing: null, notice: '', noticeType: 'info',
   filter: 'all', search: '', activeUpload: null, uploadPercent: 0,
-  uploadStatus: '', loading: false, otpEmail: ''
+  uploadStatus: '', loading: false, otpEmail: '',
+  inviteToken: inviteTokenIsValid ? inviteTokenParam : '',
+  inviteEmail: inviteTokenIsValid ? inviteEmailParam : '',
+  inviteLink: ''
 };
 
 function esc(value) {
@@ -132,8 +139,17 @@ function adminPage() {
   if (!isAdmin()) return '<div class="page-title"><h1>Admin</h1><p>Bạn không có quyền truy cập khu vực này.</p></div>';
   const pendingMembers = state.profiles.filter(p => p.status === 'pending');
   const pendingVideos = state.videos.filter(v => v.status === 'pending');
-  return '<div class="page-title"><div class="eyebrow">CONTROL ROOM</div><h1>Admin Dashboard</h1><p>Quản lý thành viên, duyệt video và điều khiển quyền tải xuống.</p></div>' + noticeHTML() +
+  const invitePanel = '<div class="panel"><h3>Mời thành viên bằng liên kết riêng</h3>' +
+    '<p class="help">Mỗi liên kết gắn với đúng email người được mời, chỉ dùng một lần và hết hạn sau thời gian đã chọn. Người không có lời mời vẫn có thể tạo tài khoản Pending nhưng không xem được thư viện.</p>' +
+    '<form id="invite-form" class="form-grid">' +
+    '<div class="field"><label for="invite-email">Email người được mời</label><input id="invite-email" name="email" type="email" required autocomplete="off" placeholder="thanhvien@example.com"></div>' +
+    '<div class="field"><label for="invite-hours">Thời hạn liên kết</label><select id="invite-hours" name="valid_hours"><option value="24">24 giờ</option><option value="72" selected>3 ngày</option><option value="168">7 ngày</option></select></div>' +
+    '<button class="btn primary" type="submit">TẠO LINK MỜI</button></form>' +
+    (state.inviteLink ? '<div class="notice success"><strong>Link mời dành cho ' + esc(state.inviteEmail) + '</strong><p class="help">Sao chép và gửi riêng cho đúng người. Link không được đăng công khai.</p><input id="invite-link-output" class="search" value="' + esc(state.inviteLink) + '" readonly><div class="row-actions" style="justify-content:flex-start;margin-top:10px"><button class="btn teal small" type="button" data-action="copy-invite">Sao chép link</button></div></div>' : '') +
+    '</div>';
+  return '<div class="page-title"><div class="eyebrow">CONTROL ROOM</div><h1>Admin Dashboard</h1><p>Quản lý thành viên, link mời và kiểm duyệt video.</p></div>' + noticeHTML() +
     '<div class="stats"><div class="stat"><span>Thành viên</span><strong>' + state.profiles.length + '</strong></div><div class="stat"><span>Chờ duyệt tài khoản</span><strong>' + pendingMembers.length + '</strong></div><div class="stat"><span>Video chờ duyệt</span><strong>' + pendingVideos.length + '</strong></div></div>' +
+    invitePanel +
     '<div class="panel"><h3>Yêu cầu tham gia</h3>' +
     (pendingMembers.length ? pendingMembers.map(p => '<div class="list-row"><div class="row-main"><strong>' + esc(p.display_name) + ' <span class="pill pending">Chờ duyệt</span></strong><small>Tham gia ' + date(p.created_at) + ' · ' + esc(p.id) + '</small></div><div class="row-actions"><button class="btn teal small" data-action="review-member" data-id="' + esc(p.id) + '" data-status="approved">Chấp nhận</button><button class="btn danger small" data-action="review-member" data-id="' + esc(p.id) + '" data-status="rejected">Từ chối</button></div></div>').join('') : '<div class="empty">Không có yêu cầu mới.</div>') +
     '</div><div class="panel"><h3>Kiểm duyệt video</h3>' + videoRows(state.videos, true) + '</div>';
@@ -143,8 +159,13 @@ function authScreen() {
   const signup = state.authMode === 'signup';
   const title = signup ? 'Tạo tài khoản của bạn' : 'Chào mừng trở lại';
   const description = signup
-    ? 'Tạo tài khoản bằng email và mật khẩu. Xác nhận email trước lần đăng nhập đầu tiên; Admin sẽ duyệt tài khoản trước khi bạn xem hoặc đăng video.'
+    ? (state.inviteToken
+      ? 'Bạn đang dùng liên kết mời riêng. Hãy đăng ký bằng đúng email được mời; sau khi xác minh email, quyền thành viên sẽ được cấp tự động.'
+      : 'Bạn có thể tạo tài khoản bằng email và mật khẩu. Không có link mời thì tài khoản sẽ chờ duyệt và không xem được video.')
     : 'Đăng nhập để tiếp tục đến thư viện video của bạn.';
+  const inviteNotice = state.inviteToken
+    ? '<div class="notice success"><strong>Liên kết mời riêng đã được mở.</strong><br>Liên kết này chỉ dành cho email được mời, chỉ dùng một lần và có thời hạn.</div>'
+    : '<div class="notice"><strong>Thư viện riêng tư.</strong><br>Chỉ tài khoản đã được mời hoặc được Admin duyệt mới xem được video.</div>';
   const configWarning = configured ? '' :
     '<div class="notice error"><strong>Chưa kết nối Supabase.</strong><br>Giao diện đăng nhập đã có, nhưng cần cấu hình dự án trong <code>config.js</code> trước khi sử dụng tài khoản.</div>';
   return '<main class="auth-screen">' +
@@ -155,10 +176,10 @@ function authScreen() {
     '<div class="auth-feature"><span>03</span><div><strong>Members-first access</strong><small>Admin duyệt tài khoản trước khi truy cập</small></div></div></div>' +
     '<div class="auth-showcase-footer">© ' + new Date().getFullYear() + ' LUMEN CINEMA · PRIVATE BY DESIGN</div></section>' +
     '<section class="auth-panel"><div class="auth-card"><div class="eyebrow">LUMEN ACCOUNT</div><h2>' + title + '</h2><p class="auth-subtitle">' + description + '</p>' +
-    configWarning + noticeHTML() +
+    configWarning + inviteNotice + noticeHTML() +
     '<form id="auth-form" class="form-grid">' +
     (signup ? '<div class="field"><label for="auth-name">Tên hiển thị</label><input id="auth-name" name="display_name" required maxlength="60" autocomplete="name" placeholder="Tên của bạn"></div>' : '') +
-    '<div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>' +
+    '<div class="field"><label for="auth-email">Email</label><input id="auth-email" name="email" type="email" autocomplete="email" required value="' + esc(state.inviteEmail) + '" ' + (state.inviteToken && state.inviteEmail ? 'readonly' : '') + ' placeholder="you@example.com"></div>' +
     '<div class="field"><label for="auth-password">Mật khẩu</label><input id="auth-password" name="password" type="password" minlength="8" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" required placeholder="Ít nhất 8 ký tự"></div>' +
     (signup ? '<div class="field"><label for="auth-password-confirm">Xác nhận mật khẩu</label><input id="auth-password-confirm" name="password_confirm" type="password" minlength="8" autocomplete="new-password" required placeholder="Nhập lại mật khẩu"></div>' : '') +
     (!signup ? '<div class="auth-forgot"><span></span><button type="button" class="text-button" data-action="forgot-password">Quên mật khẩu?</button></div>' : '') +
@@ -226,6 +247,7 @@ async function refresh() {
   try {
     const result = await supabase.auth.getSession();
     state.user = result.data.session ? result.data.session.user : null;
+    await redeemPendingInvite();
     await loadAccount();
   } catch (err) {
     state.notice = err.message || 'Không thể kết nối dữ liệu.';
@@ -335,6 +357,16 @@ async function startUpload(form) {
     setNotice('Không thể bắt đầu upload: ' + err.message, 'error');
   }
 }
+async function redeemPendingInvite() {
+  if (!state.user || !state.inviteToken) return false;
+  const result = await supabase.rpc('redeem_member_invite', {invite_token:state.inviteToken});
+  if (result.error) throw result.error;
+  state.inviteToken = '';
+  state.inviteEmail = '';
+  window.history.replaceState({}, document.title, window.location.pathname);
+  return true;
+}
+
 async function handleAuth(form) {
   const data = new FormData(form);
   const email = String(data.get('email') || '').trim();
@@ -343,20 +375,45 @@ async function handleAuth(form) {
     const passwordConfirm = String(data.get('password_confirm') || '');
     if (password.length < 8) throw new Error('Mật khẩu cần có ít nhất 8 ký tự.');
     if (password !== passwordConfirm) throw new Error('Mật khẩu xác nhận không khớp. Hãy kiểm tra lại.');
+    if (state.inviteToken) {
+      if (state.inviteEmail && email.toLowerCase() !== state.inviteEmail) {
+        throw new Error('Hãy sử dụng đúng email ghi trên lời mời.');
+      }
+      const check = await supabase.rpc('check_member_invite', {
+        invite_token:state.inviteToken,
+        target_email:email
+      });
+      if (check.error) throw check.error;
+      if (check.data !== true) throw new Error('Link mời không hợp lệ, đã hết hạn hoặc không dành cho email này.');
+    }
     const displayName = String(data.get('display_name') || '').trim();
-    const result = await supabase.auth.signUp({email, password, options:{data:{display_name:displayName}, emailRedirectTo:window.location.href.split('?')[0]}});
+    const emailRedirectUrl = new URL(window.location.origin + window.location.pathname);
+    if (state.inviteToken) {
+      emailRedirectUrl.searchParams.set('invite', state.inviteToken);
+      emailRedirectUrl.searchParams.set('email', email.toLowerCase());
+    }
+    const result = await supabase.auth.signUp({
+      email,
+      password,
+      options:{data:{display_name:displayName}, emailRedirectTo:emailRedirectUrl.toString()}
+    });
     if (result.error) throw result.error;
     state.authMode = 'login';
-    state.notice = 'Đăng ký thành công. Hãy mở email và bấm liên kết xác nhận trước lần đăng nhập đầu tiên. Sau đó đăng nhập bằng email và mật khẩu. Tài khoản vẫn cần Admin duyệt trước khi xem và đăng video.';
+    state.notice = state.inviteToken
+      ? 'Đăng ký thành công. Hãy xác minh email bằng liên kết Supabase gửi đến hộp thư. Sau khi xác minh, link mời sẽ tự cấp quyền xem thư viện.'
+      : 'Đăng ký thành công. Hãy xác minh email trước lần đăng nhập đầu tiên. Tài khoản không có link mời sẽ ở trạng thái chờ duyệt và chưa xem được video.';
     state.noticeType = 'success';
     if (result.data.user && result.data.session) {
       state.user = result.data.user;
+      await redeemPendingInvite();
       await loadAccount();
+      if (isApproved()) setNotice('Đã kích hoạt quyền thành viên từ link mời.', 'success');
     } else render();
   } else {
     const result = await supabase.auth.signInWithPassword({email, password});
     if (result.error) throw result.error;
     state.user = result.data.user;
+    await redeemPendingInvite();
     await loadAccount();
   }
 }
@@ -375,6 +432,29 @@ async function verifyEmailOtp(form) {
   state.otpEmail = '';
   await loadAccount();
   setNotice('Đăng nhập bằng email OTP thành công.', 'success');
+}
+
+async function createMemberInvite(form) {
+  if (!isAdmin()) throw new Error('Chỉ Admin mới có thể tạo link mời.');
+  const data = new FormData(form);
+  const email = String(data.get('email') || '').trim().toLowerCase();
+  const validHours = Number(data.get('valid_hours') || 72);
+  if (!email) throw new Error('Hãy nhập email người được mời.');
+  const result = await supabase.rpc('create_member_invite', {
+    target_email:email,
+    valid_hours:validHours
+  });
+  if (result.error) throw result.error;
+  const token = String(result.data || '');
+  if (!/^[0-9a-f]{64}$/i.test(token)) throw new Error('Máy chủ không trả về token lời mời hợp lệ.');
+  const link = new URL(window.location.origin + window.location.pathname);
+  link.searchParams.set('invite', token);
+  link.searchParams.set('email', email);
+  state.inviteLink = link.toString();
+  state.inviteEmail = email;
+  state.notice = 'Đã tạo link mời dùng một lần, gắn với đúng email và có hạn sử dụng ' + validHours + ' giờ.';
+  state.noticeType = 'success';
+  render();
 }
 
 async function adminAction(action, id, status, enabled) {
@@ -433,6 +513,21 @@ root.addEventListener('click', async function (event) {
       state.notice = '';
       render();
     }
+    else if (action === 'copy-invite') {
+      if (!state.inviteLink) throw new Error('Chưa có link mời để sao chép.');
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(state.inviteLink);
+      } else {
+        const field = document.getElementById('invite-link-output');
+        if (!field) throw new Error('Không tìm thấy ô chứa link mời.');
+        field.focus();
+        field.select();
+        if (!document.execCommand('copy')) throw new Error('Trình duyệt không cho phép tự sao chép. Hãy chọn và copy link thủ công.');
+      }
+      state.notice = 'Đã sao chép link mời. Chỉ gửi riêng cho đúng người.';
+      state.noticeType = 'success';
+      render();
+    }
     else if (action === 'forgot-password') {
       const emailInput = document.getElementById('auth-email');
       const email = emailInput ? emailInput.value.trim() : '';
@@ -489,6 +584,14 @@ root.addEventListener('submit', async function (event) {
     try { await startUpload(form); }
     catch (err) { setNotice(err.message || 'Upload thất bại.', 'error'); }
   }
+  if (form.id === 'invite-form') {
+    event.preventDefault();
+    const submit = form.querySelector('button[type=submit]');
+    if (submit) submit.disabled = true;
+    try { await createMemberInvite(form); }
+    catch (err) { setNotice(err.message || 'Không thể tạo link mời.', 'error'); }
+    finally { if (submit && submit.isConnected) submit.disabled = false; }
+  }
   if (form.id === 'otp-verify-form') {
     event.preventDefault();
     const submit = form.querySelector('button[type=submit]');
@@ -511,7 +614,10 @@ root.addEventListener('input', function (event) {
 if (configured) {
   supabase.auth.onAuthStateChange(function (_event, session) {
     state.user = session ? session.user : null;
-    Promise.resolve().then(loadAccount).catch(err => setNotice(err.message, 'error'));
+    Promise.resolve().then(async function () {
+      await redeemPendingInvite();
+      await loadAccount();
+    }).catch(err => setNotice(err.message, 'error'));
   });
 }
 refresh();
