@@ -10,7 +10,7 @@ A private, member-moderated MP4 community. This folder is independent of the exi
 - Admin can approve/reject members and videos and control the download button per video.
 - Private Storage bucket with signed playback URLs.
 - Resumable TUS uploads with progress and retry support.
-- The app's client-side upper bound is **50 GB**, but the current Supabase Free bucket is deliberately limited to **50 MiB per file**. Actual uploads are also restricted by the Supabase plan and global Storage limit.
+- The current app upload cap is **50 MB per file**, aligned with the Supabase Free project's global Storage limit; the private bucket itself is configured at 50 MiB.
 
 ## Important: large videos are not stored on GitHub
 
@@ -33,9 +33,9 @@ References:
 
 The first screen is a dedicated sign-in / registration page. It supports:
 
-1. **Email + password**: implemented with Supabase Auth. New accounts are created as Pending by the database trigger and cannot view the video library until Admin approval.
-2. **Email OTP (6-digit code)**: code is prepared for existing, email-confirmed accounts only. It is disabled by default in `config.js` (`emailOtpEnabled: false`) until the Supabase email template includes `{{ .Token }}` and actual delivery has been tested. The OTP request uses `shouldCreateUser: false`, so it cannot create a new account.
-3. **Google sign-in**: implemented with Supabase OAuth, but hidden/disabled by default. It will work only after the Google provider is configured in Supabase.
+1. **Email + password**: the registration form asks for a display name, email, password, and password confirmation. Passwords must match and contain at least 8 characters. Supabase email confirmation should remain enabled for public registration; a new user must confirm the email link before the first password login. The database trigger creates the profile as Pending, so Admin approval is still required before viewing or uploading videos.
+2. **Email OTP**: prepared in code but disabled by default (emailOtpEnabled: false). Do not enable until email delivery is configured and tested.
+3. **Google sign-in**: implemented but disabled by default (googleEnabled: false) until a project owner/guardian configures the provider.
 
 ### Configure Google sign-in (optional)
 
