@@ -21,7 +21,7 @@ Supabase plan limits change. Current published documentation says:
 - Pro and above: global limit configurable up to 500 GB.
 - The current upload restrictions documentation lists resumable/S3 uploads up to 50 GB.
 
-The website's current UI cap is 50 GB; this is not a promise that the current project can accept 50 GB files. The live bucket created by `schema.sql` is set to 50 MiB so it works on the Free plan. To accept files larger than 1 GB, the project owner must use a plan that permits the size, raise the global Storage limit, and then run `supabase/upgrade-storage-limit.sql` to raise the bucket limit. Uploads and playback require an Internet connection.
+The current app cap is 50 MB per file. The live bucket created by `schema.sql` is set to 50 MiB, while the Free project's global Storage limit is 50 MB; the lower global limit is the effective restriction. Larger files require a plan and project configuration that support them. Uploads and playback require an Internet connection.
 
 References:
 - https://supabase.com/docs/guides/storage/uploads/resumable-uploads
@@ -57,7 +57,7 @@ Create a project in the Supabase dashboard. Keep the database password private. 
 
 ### 2. Current Storage limit
 
-The current project is on the Free plan, so the bucket is limited to **50 MiB per MP4**. That is the current working limit; a file larger than this will be rejected. Do not run the large-upload upgrade SQL on the Free plan.
+The current project is on the Free plan. The app enforces a **50 MB** limit, matching the Free project's global Storage limit. The bucket-level limit is 50 MiB, which is slightly higher and does not override the lower global limit. Do not run the large-upload upgrade SQL on the Free plan.
 
 When the project owner later has a plan that permits files over 1 GB, first raise **Storage → Global file size limit** in the Supabase Dashboard, then run `supabase/upgrade-storage-limit.sql` to raise this bucket's own limit. The TUS upload implementation supports resumable uploads; the project plan and Supabase's currently published protocol limit still apply.
 
