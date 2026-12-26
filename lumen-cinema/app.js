@@ -374,16 +374,8 @@ async function handleAuth(form) {
     const passwordConfirm = String(data.get('password_confirm') || '');
     if (password.length < 8) throw new Error('Mật khẩu cần có ít nhất 8 ký tự.');
     if (password !== passwordConfirm) throw new Error('Mật khẩu xác nhận không khớp. Hãy kiểm tra lại.');
-    if (state.inviteToken) {
-      if (state.inviteEmail && email.toLowerCase() !== state.inviteEmail) {
-        throw new Error('Hãy sử dụng đúng email ghi trên lời mời.');
-      }
-      const check = await supabase.rpc('check_member_invite', {
-        invite_token:state.inviteToken,
-        target_email:email
-      });
-      if (check.error) throw check.error;
-      if (check.data !== true) throw new Error('Link mời không hợp lệ, đã hết hạn hoặc không dành cho email này.');
+    if (state.inviteToken && state.inviteEmail && email.toLowerCase() !== state.inviteEmail) {
+      throw new Error('Hãy sử dụng đúng email ghi trên lời mời.');
     }
     const displayName = String(data.get('display_name') || '').trim();
     const emailRedirectUrl = new URL(window.location.origin + window.location.pathname);
